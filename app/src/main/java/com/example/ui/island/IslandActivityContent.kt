@@ -225,8 +225,8 @@ fun ExpandedActivityCard(
     Column(
         modifier = interactionKeepOpenModifier
             .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         when (activity) {
             is IslandActivity.CallActivity -> CallExpandedContent(activity, hardwareController)
@@ -1385,8 +1385,8 @@ private fun MinHeightPopupPillContent(popup: IslandActivity.SystemPopupActivity)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .padding(horizontal = 12.dp),
+            .height(46.dp)
+            .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -1402,6 +1402,12 @@ private fun MinHeightPopupPillContent(popup: IslandActivity.SystemPopupActivity)
                 }
         ) {
             when {
+                isHotspotOn -> {
+                    HotspotChainIcon(
+                        color = IosGreen,
+                        size = 25.dp
+                    )
+                }
                 isRinger -> {
                     // Authentic iOS Silent/Ring red horizontal capsule badge
                     Box(
@@ -1455,7 +1461,7 @@ private fun MinHeightPopupPillContent(popup: IslandActivity.SystemPopupActivity)
                 }
             }
 
-            if (!isRinger) {
+            if (!isRinger && !isHotspotOn) {
                 Text(
                     text = popup.title,
                     style = TextStyle(
