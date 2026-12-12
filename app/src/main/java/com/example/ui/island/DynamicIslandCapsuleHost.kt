@@ -164,7 +164,7 @@ fun DynamicIslandCapsuleHost(
         isSquareFlashlight -> 214.dp
         isIncomingCallPill -> 346.dp
         isMinHeightPill -> 328.dp
-        isExpanded -> 360.dp
+        isExpanded -> 350.dp
         isHotspotOnlyCompact -> hotspotCompactWidth
         isBatteryCompactPopup || isLabeledCompactPopup -> wideCompactPopupWidth
         primaryActivity != null -> compactActiveWidth
@@ -191,7 +191,7 @@ fun DynamicIslandCapsuleHost(
                 isSquareFlashlight -> 44.dp
                 isIncomingCallPill -> 28.dp
                 isMinHeightPill -> 24.dp
-                isExpanded -> 32.dp
+                isExpanded -> 28.dp
                 else -> settings.cornerRadiusDp.dp.coerceAtMost(22.dp)
             }
         )
@@ -201,7 +201,7 @@ fun DynamicIslandCapsuleHost(
                 isSquareFlashlight -> 44.dp
                 isIncomingCallPill -> 32.dp
                 isMinHeightPill -> 28.dp
-                isExpanded -> 34.dp
+                isExpanded -> 28.dp
                 else -> settings.cornerRadiusDp.dp
             }
         )
