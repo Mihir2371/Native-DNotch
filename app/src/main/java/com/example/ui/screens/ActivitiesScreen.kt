@@ -38,6 +38,7 @@ import com.example.model.IslandSettings
 import com.example.ui.MainViewModel
 import com.example.ui.theme.AuraAmber
 import com.example.ui.theme.AuraCyan
+import com.example.ui.theme.AuraEmerald
 import com.example.ui.theme.AuraOrange
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
@@ -85,6 +86,50 @@ fun ActivitiesScreen(
                         Text("All On", color = AuraCyan)
                     }
                     TextButton(onClick = { viewModel.setAllActivitiesEnabled(false) }) {
+                        Text("All Off", color = TextSecondary)
+                    }
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(ObsidianCard)
+                    .border(1.dp, ObsidianBorder, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Auto-Collapse (${settings.autoCollapseSeconds}s)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary
+                    )
+                    Text(
+                        text = if (settings.autoExpandEnabled) {
+                            "Per-activity auto-collapse after auto-expand"
+                        } else {
+                            "Global Auto-Expand is off in Studio"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                }
+                Row {
+                    TextButton(
+                        onClick = { viewModel.setAllActivitiesAutoCollapse(true) },
+                        modifier = Modifier.testTag("autocollapse_all_on")
+                    ) {
+                        Text("All On", color = AuraEmerald)
+                    }
+                    TextButton(
+                        onClick = { viewModel.setAllActivitiesAutoCollapse(false) },
+                        modifier = Modifier.testTag("autocollapse_all_off")
+                    ) {
                         Text("All Off", color = TextSecondary)
                     }
                 }
@@ -145,6 +190,56 @@ fun ActivitiesScreen(
                                     ),
                                     modifier = Modifier.testTag("toggle_${type.name}")
                                 )
+                            }
+
+                            if (enabled && !type.isExpandable) {
+                                Text(
+                                    text = if (type == ActivityType.HOTSPOT_STATUS) {
+                                        "Compact icon only • Non-expandable until Hotspot turns off"
+                                    } else {
+                                        "Compact pill only • Non-expandable"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                    modifier = Modifier.padding(top = 2.dp)
+                                )
+                            } else if (enabled) {
+                                val autoCollapse = settings.isAutoCollapseEnabled(type)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(ObsidianCard.copy(alpha = 0.72f))
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                        Text(
+                                            text = "Auto-Collapse",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = TextPrimary
+                                        )
+                                        Text(
+                                            text = when {
+                                                !settings.autoExpandEnabled -> "Requires Auto-Expand in Studio"
+                                                autoCollapse -> "Collapses after ${settings.autoCollapseSeconds}s when auto-expanded"
+                                                else -> "Stays expanded until tapped or dismissed"
+                                            },
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                    Switch(
+                                        checked = autoCollapse,
+                                        onCheckedChange = { viewModel.setActivityAutoCollapse(type, it) },
+                                        colors = SwitchDefaults.colors(
+                                            checkedTrackColor = AuraEmerald,
+                                            checkedThumbColor = Color.Black
+                                        ),
+                                        modifier = Modifier.testTag("autocollapse_${type.name}")
+                                    )
+                                }
                             }
 
                             // Customizable Alarm Pre-Ring Lead Time (1 min to 120 min / 2 hours)

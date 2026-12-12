@@ -32,6 +32,8 @@ class SystemHardwareController(
 
     private var backCameraId: String? = null
 
+    private var maxTorchLevel: Int = 1
+
     init {
         findTorchCameraId()
     }
@@ -39,13 +41,20 @@ class SystemHardwareController(
     private fun findTorchCameraId() {
         runCatching {
             val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return
-            backCameraId = cm.cameraIdList.firstOrNull { id ->
-                val chars = cm.getCameraCharacteristics(id)
+            val id = cm.cameraIdList.firstOrNull { camId ->
+                val chars = cm.getCameraCharacteristics(camId)
                 val hasFlash = chars.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
                 val facingBack = chars.get(CameraCharacteristics.LENS_FACING) == CameraCharacteristics.LENS_FACING_BACK
                 hasFlash && facingBack
-            } ?: cm.cameraIdList.firstOrNull { id ->
-                cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: cm.cameraIdList.firstOrNull { camId ->
+                cm.getCameraCharacteristics(camId).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            }
+            backCameraId = id
+            if (id != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                val maxLvl = cm.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+                maxTorchLevel = maxLvl.coerceAtLeast(1)
+                stateStore.updateSystemState { it.copy(flashlightMaxLevel = maxTorchLevel) }
             }
         }
     }
@@ -76,26 +85,58 @@ class SystemHardwareController(
         val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
         val camId = backCameraId
         val next = !stateStore.systemState.value.flashlightOn
+        val brightness = stateStore.systemState.value.flashlightBrightness.coerceIn(0.15f, 1.0f)
         var toggled = false
         if (cm != null && camId != null) {
             toggled = runCatching {
-                cm.setTorchMode(camId, next)
+                if (next && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && maxTorchLevel > 1) {
+                    val level = (brightness * maxTorchLevel).toInt().coerceIn(1, maxTorchLevel)
+                    cm.turnOnTorchWithStrengthLevel(camId, level)
+                } else {
+                    cm.setTorchMode(camId, next)
+                }
                 true
             }.getOrDefault(false)
         }
-        if (!toggled) {
-            stateStore.updateSystemState { it.copy(flashlightOn = next) }
-            stateStore.pushActivity(
-                IslandActivity.SystemPopupActivity(
-                    id = "popup_flashlight",
-                    activityType = ActivityType.FLASHLIGHT,
-                    title = "Flashlight",
-                    subtitle = if (next) "On" else "Off",
-                    isPositive = next,
-                    accentColor = IosBlue
-                )
-            )
+        stateStore.updateSystemState { it.copy(flashlightOn = next, flashlightBrightness = brightness) }
+        if (!toggled || !next) {
+            pushFlashlightActivity(isOn = next, brightness = brightness)
         }
+    }
+
+    override fun setFlashlightBrightness(brightness: Float) {
+        val clamped = brightness.coerceIn(0.05f, 1.0f)
+        val cm = context.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
+        val camId = backCameraId
+        if (cm != null && camId != null) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && maxTorchLevel > 1) {
+                    val level = (clamped * maxTorchLevel).toInt().coerceIn(1, maxTorchLevel)
+                    cm.turnOnTorchWithStrengthLevel(camId, level)
+                } else {
+                    cm.setTorchMode(camId, true)
+                }
+            }
+        }
+        stateStore.updateSystemState {
+            it.copy(flashlightOn = true, flashlightBrightness = clamped)
+        }
+        pushFlashlightActivity(isOn = true, brightness = clamped)
+    }
+
+    private fun pushFlashlightActivity(isOn: Boolean, brightness: Float) {
+        val pct = (brightness * 100).toInt().coerceIn(1, 100)
+        stateStore.pushActivity(
+            IslandActivity.SystemPopupActivity(
+                id = "popup_flashlight",
+                activityType = ActivityType.FLASHLIGHT,
+                title = "Flashlight",
+                subtitle = if (isOn) "$pct%" else "Off",
+                isPositive = isOn,
+                expiresAtMs = if (isOn) Long.MAX_VALUE else System.currentTimeMillis() + 3_500L,
+                accentColor = IosBlue
+            )
+        )
     }
 
     override fun toggleWifi() {

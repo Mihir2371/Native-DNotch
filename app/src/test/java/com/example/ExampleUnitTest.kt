@@ -18,15 +18,50 @@ class ExampleUnitTest {
     fun islandSettingsDefaultsAndTogglesAreValid() {
         val settings = IslandSettings()
         assertTrue(settings.islandEnabled)
+        assertTrue(settings.autoExpandEnabled)
+        assertEquals(4, settings.autoCollapseSeconds)
         assertEquals(30, settings.alarmLeadMinutes)
         assertEquals(15, settings.lowBatteryThreshold)
         assertEquals(SplitBubbleMode.TRIPLE, settings.splitBubbleMode)
         assertTrue(ActivityType.entries.all { settings.isActivityEnabled(it) })
+        assertTrue(ActivityType.entries.all { settings.isAutoCollapseEnabled(it) })
+        assertTrue(ActivityType.entries.contains(ActivityType.RINGER_MODE))
+        assertTrue(ActivityType.entries.contains(ActivityType.DND_STATUS))
+        assertTrue(ActivityType.entries.contains(ActivityType.HOTSPOT_STATUS))
 
         val disabledNav = settings.copy(
-            enabledActivities = settings.enabledActivities + (ActivityType.MAPS_NAVIGATION to false)
+            enabledActivities = settings.enabledActivities + (ActivityType.MAPS_NAVIGATION to false),
+            autoCollapseActivities = settings.autoCollapseActivities + (ActivityType.FLASHLIGHT to false)
         )
         assertFalse(disabledNav.isActivityEnabled(ActivityType.MAPS_NAVIGATION))
+        assertFalse(disabledNav.isAutoCollapseEnabled(ActivityType.FLASHLIGHT))
+        assertTrue(disabledNav.isAutoCollapseEnabled(ActivityType.CHARGING_STATE))
+
+        val nonExpandable = listOf(
+            ActivityType.HOTSPOT_STATUS,
+            ActivityType.DND_STATUS,
+            ActivityType.RINGER_MODE,
+            ActivityType.WIFI_STATUS,
+            ActivityType.NFC_STATUS,
+            ActivityType.DEBUGGING_STATUS,
+            ActivityType.CHARGING_STATE,
+            ActivityType.LOW_BATTERY,
+            ActivityType.BATTERY_SAVER
+        )
+        assertTrue(nonExpandable.none { it.isExpandable })
+        assertTrue(ActivityType.FLASHLIGHT.isExpandable)
+        assertTrue(ActivityType.MEDIA_PLAYER.isExpandable)
+        assertTrue(ActivityType.CALL_ACTIVITY.isExpandable)
+
+        val ringerPopup = IslandActivity.SystemPopupActivity(
+            id = "popup_ringer",
+            activityType = ActivityType.RINGER_MODE,
+            title = "Silent",
+            subtitle = "On",
+            isPositive = false,
+            stateVariant = 2
+        )
+        assertEquals(2, ringerPopup.stateVariant)
     }
 
     @Test

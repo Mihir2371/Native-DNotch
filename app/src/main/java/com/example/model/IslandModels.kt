@@ -41,6 +41,9 @@ enum class ActivityType(
     FLASHLIGHT("Flashlight Popup", "Show torch state & quick toggle in island", ActivityCategory.CONNECTIVITY),
     ROTATION_LOCK("Rotation Lock", "Show orientation lock on/off popup", ActivityCategory.CONNECTIVITY),
     DEBUGGING_STATUS("USB & Wireless Debugging", "Alert when ADB or Wireless ADB toggles", ActivityCategory.CONNECTIVITY),
+    RINGER_MODE("Ringer Mode", "Popup when switching Ring, Vibrate, or Silent", ActivityCategory.CONNECTIVITY),
+    DND_STATUS("Do Not Disturb", "Popup when Do Not Disturb turns on or off", ActivityCategory.CONNECTIVITY),
+    HOTSPOT_STATUS("Personal Hotspot", "Stays on island until Hotspot turns off", ActivityCategory.CONNECTIVITY),
     CHARGING_STATE("Charging Connected", "Animated charging & disconnect capsule", ActivityCategory.POWER),
     BATTERY_SAVER("Low Power Mode", "Alert when Low Power Mode turns on or off", ActivityCategory.POWER),
     LOW_BATTERY("Low Battery Threshold", "Alert below custom 5%–20% battery level", ActivityCategory.POWER),
@@ -53,7 +56,21 @@ enum class ActivityType(
     SCREENSHOT_CAPTURE("Screenshot & Recording Done", "Folder watcher popup for new captures", ActivityCategory.LIVE_TASKS),
     TIMER_STOPWATCH("Timer & Stopwatch", "Live countdown timer and stopwatch with lap/pause", ActivityCategory.ALARMS_MEDIA),
     CALL_ACTIVITY("Incoming & Ongoing Calls", "Answer, decline, mute, speaker & timer", ActivityCategory.COMMS),
-    NOTIFICATION_BANNER("Notification Quick Reply", "Interactive banner with inline quick reply", ActivityCategory.COMMS)
+    NOTIFICATION_BANNER("Notification Quick Reply", "Interactive banner with inline quick reply", ActivityCategory.COMMS);
+
+    val isExpandable: Boolean
+        get() = when (this) {
+            HOTSPOT_STATUS,
+            DND_STATUS,
+            RINGER_MODE,
+            WIFI_STATUS,
+            NFC_STATUS,
+            DEBUGGING_STATUS,
+            CHARGING_STATE,
+            LOW_BATTERY,
+            BATTERY_SAVER -> false
+            else -> true
+        }
 }
 
 enum class ManeuverType {
@@ -216,6 +233,7 @@ sealed interface IslandActivity {
         val subtitle: String,
         val isPositive: Boolean = true,
         val batteryPercent: Int? = null,
+        val stateVariant: Int = 0,
         val expiresAtMs: Long = System.currentTimeMillis() + 4_500L,
         override val accentColor: Color = Color(0xFF0A84FF)
     ) : IslandActivity {

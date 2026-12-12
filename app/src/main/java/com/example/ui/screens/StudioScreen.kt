@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
@@ -48,6 +50,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -148,9 +151,20 @@ fun StudioScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(230.dp)
+                    .height(276.dp)
                     .clip(RoundedCornerShape(26.dp))
                     .border(1.5.dp, ObsidianBorder, RoundedCornerShape(26.dp))
+                    .then(
+                        if (expandedActivityId != null) {
+                            Modifier.pointerInput(expandedActivityId) {
+                                detectTapGestures {
+                                    viewModel.stateStore.setExpandedActivity(null)
+                                }
+                            }
+                        } else {
+                            Modifier
+                        }
+                    )
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.img_preview_wallpaper),
@@ -485,6 +499,83 @@ fun StudioScreen(
                             onCheckedChange = { viewModel.setHapticEnabled(it) },
                             colors = SwitchDefaults.colors(checkedTrackColor = AuraEmerald, checkedThumbColor = Color.Black)
                         )
+                    }
+                }
+            }
+        }
+
+        // Auto-Expand & Auto-Collapse Customization
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = ObsidianCard),
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, ObsidianBorder, RoundedCornerShape(22.dp))
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Filled.OpenInFull, contentDescription = null, tint = AuraCyan)
+                            Column {
+                                Text("Auto-Expand Popups", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text(
+                                    text = "Auto-expanded alerts collapse after delay; manual taps stay open",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
+                        Switch(
+                            checked = settings.autoExpandEnabled,
+                            onCheckedChange = { viewModel.setAutoExpandEnabled(it) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = AuraCyan, checkedThumbColor = Color.Black),
+                            modifier = Modifier.testTag("auto_expand_switch")
+                        )
+                    }
+
+                    if (settings.autoExpandEnabled) {
+                        GeometrySlider(
+                            label = "Auto-Collapse Delay",
+                            valueText = "${settings.autoCollapseSeconds}s",
+                            value = settings.autoCollapseSeconds.toFloat(),
+                            range = 2f..15f,
+                            onValueChange = { viewModel.setAutoCollapseSeconds(it.roundToInt()) }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(2, 4, 6, 10, 15).forEach { sec ->
+                                val selected = settings.autoCollapseSeconds == sec
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (selected) AuraCyan else ObsidianCardElevated)
+                                        .clickable { viewModel.setAutoCollapseSeconds(sec) }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${sec}s",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) Color.Black else TextPrimary
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

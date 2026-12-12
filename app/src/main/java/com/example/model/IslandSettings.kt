@@ -10,10 +10,14 @@ data class IslandSettings(
     val offsetYdp: Float = 8f,
     val cornerRadiusDp: Float = 24f,
     val hapticFeedbackEnabled: Boolean = true,
+    val autoExpandEnabled: Boolean = true,
+    val autoCollapseSeconds: Int = 4,
     val alarmLeadMinutes: Int = 30,
     val lowBatteryThreshold: Int = 15,
     val screenshotFolderUri: String? = null,
-    val enabledActivities: Map<ActivityType, Boolean> = ActivityType.entries.associateWith { true }
+    val enabledActivities: Map<ActivityType, Boolean> = ActivityType.entries.associateWith { true },
+    val autoCollapseActivities: Map<ActivityType, Boolean> = ActivityType.entries.associateWith { true }
 ) {
     fun isActivityEnabled(type: ActivityType): Boolean = enabledActivities[type] ?: true
+    fun isAutoCollapseEnabled(type: ActivityType): Boolean = autoCollapseActivities[type] ?: true
 }

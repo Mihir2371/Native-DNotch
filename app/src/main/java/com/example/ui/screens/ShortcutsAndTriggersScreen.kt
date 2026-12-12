@@ -123,6 +123,9 @@ fun LiveTestScreen(
                         ActivityType.FLASHLIGHT to "Flashlight",
                         ActivityType.ROTATION_LOCK to "Orientation Lock",
                         ActivityType.DEBUGGING_STATUS to "Debugging",
+                        ActivityType.RINGER_MODE to "Ringer Mode",
+                        ActivityType.DND_STATUS to "Do Not Disturb",
+                        ActivityType.HOTSPOT_STATUS to "Personal Hotspot",
                         ActivityType.CHARGING_STATE to "Charging",
                         ActivityType.BATTERY_SAVER to "Low Power Mode",
                         ActivityType.LOW_BATTERY to "Low Battery"

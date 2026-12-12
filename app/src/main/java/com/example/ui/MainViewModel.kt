@@ -14,7 +14,9 @@ import com.example.model.LiveTaskCategory
 import com.example.model.RecordingMode
 import com.example.model.SplitBubbleMode
 import com.example.service.IslandAccessibilityService
+import com.example.ui.theme.AuraIndigo
 import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosGray
 import com.example.ui.theme.IosGreen
 import com.example.ui.theme.IosOrange
 import com.example.ui.theme.IosPink
@@ -95,6 +97,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setHapticEnabled(enabled) }
     }
 
+    fun setAutoExpandEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAutoExpandEnabled(enabled) }
+    }
+
+    fun setAutoCollapseSeconds(seconds: Int) {
+        viewModelScope.launch { settingsRepository.setAutoCollapseSeconds(seconds) }
+    }
+
     fun setAlarmLeadMinutes(minutes: Int) {
         viewModelScope.launch { settingsRepository.setAlarmLeadMinutes(minutes) }
     }
@@ -121,6 +131,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAllActivitiesEnabled(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setAllActivitiesEnabled(enabled) }
+    }
+
+    fun setActivityAutoCollapse(type: ActivityType, enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setActivityAutoCollapse(type, enabled) }
+    }
+
+    fun setAllActivitiesAutoCollapse(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAllActivitiesAutoCollapse(enabled) }
     }
 
     // --- Interactive Live Triggers for Testing & Instant Preview ---
@@ -241,10 +259,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 id = "popup_nfc", activityType = type,
                 title = "NFC", subtitle = "Ready to Scan", isPositive = true, accentColor = IosBlue
             )
-            ActivityType.FLASHLIGHT -> IslandActivity.SystemPopupActivity(
-                id = "popup_flashlight", activityType = type,
-                title = "Flashlight", subtitle = "On", isPositive = true, accentColor = IosBlue
-            )
+            ActivityType.FLASHLIGHT -> {
+                val brightness = stateStore.systemState.value.flashlightBrightness.coerceIn(0.15f, 1.0f)
+                stateStore.updateSystemState { it.copy(flashlightOn = true, flashlightBrightness = brightness) }
+                val pct = (brightness * 100).toInt().coerceIn(1, 100)
+                IslandActivity.SystemPopupActivity(
+                    id = "popup_flashlight", activityType = type,
+                    title = "Flashlight", subtitle = "$pct%", isPositive = true,
+                    expiresAtMs = Long.MAX_VALUE, accentColor = IosBlue
+                )
+            }
             ActivityType.ROTATION_LOCK -> IslandActivity.SystemPopupActivity(
                 id = "popup_rotation", activityType = type,
                 title = "Portrait Orientation Lock", subtitle = "On", isPositive = true, accentColor = IosRed
@@ -261,6 +285,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 id = "popup_battery_saver", activityType = type,
                 title = "Low Power Mode", subtitle = "On", isPositive = true, accentColor = IosYellow
             )
+            ActivityType.RINGER_MODE -> {
+                val nextMode = (stateStore.systemState.value.ringerMode + 2) % 3
+                stateStore.updateSystemState { it.copy(ringerMode = nextMode) }
+                val (title, accent) = when (nextMode) {
+                    2 -> "Silent" to IosRed
+                    1 -> "Vibrate" to IosOrange
+                    else -> "Ring" to IosGreen
+                }
+                IslandActivity.SystemPopupActivity(
+                    id = "popup_ringer",
+                    activityType = type,
+                    title = title,
+                    subtitle = "On",
+                    isPositive = nextMode == 0,
+                    stateVariant = nextMode,
+                    accentColor = accent
+                )
+            }
+            ActivityType.DND_STATUS -> {
+                val nextDnd = !stateStore.systemState.value.dndOn
+                stateStore.updateSystemState { it.copy(dndOn = nextDnd) }
+                IslandActivity.SystemPopupActivity(
+                    id = "popup_dnd",
+                    activityType = type,
+                    title = "Do Not Disturb",
+                    subtitle = if (nextDnd) "On" else "Off",
+                    isPositive = nextDnd,
+                    accentColor = if (nextDnd) AuraIndigo else IosGray
+                )
+            }
+            ActivityType.HOTSPOT_STATUS -> {
+                val nextHotspot = !stateStore.systemState.value.hotspotOn
+                stateStore.updateSystemState { it.copy(hotspotOn = nextHotspot) }
+                IslandActivity.SystemPopupActivity(
+                    id = "popup_hotspot",
+                    activityType = type,
+                    title = "Personal Hotspot",
+                    subtitle = if (nextHotspot) "On" else "Off",
+                    isPositive = nextHotspot,
+                    expiresAtMs = if (nextHotspot) Long.MAX_VALUE else System.currentTimeMillis() + 3_500L,
+                    accentColor = if (nextHotspot) IosGreen else IosGray
+                )
+            }
             else -> IslandActivity.SystemPopupActivity(
                 id = "popup_low_battery", activityType = ActivityType.LOW_BATTERY,
                 title = "Low Battery",

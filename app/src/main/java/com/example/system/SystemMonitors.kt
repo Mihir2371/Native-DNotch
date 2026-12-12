@@ -2,6 +2,7 @@ package com.example.system
 
 import android.Manifest
 import android.app.AlarmManager
+import android.app.NotificationManager
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.content.BroadcastReceiver
@@ -31,7 +32,9 @@ import com.example.data.SettingsRepository
 import com.example.model.ActivityType
 import com.example.model.IslandActivity
 import com.example.model.IslandSettings
+import com.example.ui.theme.AuraIndigo
 import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosGray
 import com.example.ui.theme.IosGreen
 import com.example.ui.theme.IosOrange
 import com.example.ui.theme.IosRed
@@ -61,6 +64,9 @@ class SystemMonitors(
     private var initialNetworkSyncDone = false
     private var lastWifiConnected: Boolean? = null
     private var lastVpnConnected: Boolean? = null
+    private var lastRingerMode: Int? = null
+    private var lastDndOn: Boolean? = null
+    private var lastHotspotOn: Boolean? = null
     private var alarmCheckJob: Job? = null
 
     private val connectivityManager by lazy {
@@ -71,6 +77,9 @@ class SystemMonitors(
     }
     private val audioManager by lazy {
         context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    private val notificationManager by lazy {
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
     }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
@@ -89,17 +98,25 @@ class SystemMonitors(
                 return
             }
             if (prev != enabled) {
+                val pct = (stateStore.systemState.value.flashlightBrightness * 100).toInt().coerceIn(1, 100)
                 stateStore.pushActivity(
                     IslandActivity.SystemPopupActivity(
                         id = "popup_flashlight",
                         activityType = ActivityType.FLASHLIGHT,
                         title = "Flashlight",
-                        subtitle = if (enabled) "On" else "Off",
+                        subtitle = if (enabled) "$pct%" else "Off",
                         isPositive = enabled,
+                        expiresAtMs = if (enabled) Long.MAX_VALUE else System.currentTimeMillis() + 3_500L,
                         accentColor = IosBlue
                     )
                 )
             }
+        }
+
+        override fun onTorchStrengthLevelChanged(cameraId: String, newStrengthLevel: Int) {
+            val max = stateStore.systemState.value.flashlightMaxLevel.coerceAtLeast(1)
+            val fraction = (newStrengthLevel.toFloat() / max.toFloat()).coerceIn(0.05f, 1.0f)
+            stateStore.updateSystemState { it.copy(flashlightOn = true, flashlightBrightness = fraction) }
         }
     }
 
@@ -211,6 +228,63 @@ class SystemMonitors(
                     }
                 }
                 AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED -> evaluateNextAlarm()
+                AudioManager.RINGER_MODE_CHANGED_ACTION -> {
+                    val mode = intent.getIntExtra(
+                        AudioManager.EXTRA_RINGER_MODE,
+                        audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+                    )
+                    if (lastRingerMode != mode) {
+                        lastRingerMode = mode
+                        stateStore.updateSystemState { it.copy(ringerMode = mode) }
+                        val (title, subtitle, accent) = when (mode) {
+                            AudioManager.RINGER_MODE_SILENT -> Triple("Silent", "On", IosRed)
+                            AudioManager.RINGER_MODE_VIBRATE -> Triple("Vibrate", "On", IosOrange)
+                            else -> Triple("Ring", "On", IosGreen)
+                        }
+                        val variant = when (mode) {
+                            AudioManager.RINGER_MODE_SILENT -> 2
+                            AudioManager.RINGER_MODE_VIBRATE -> 1
+                            else -> 0
+                        }
+                        stateStore.pushActivity(
+                            IslandActivity.SystemPopupActivity(
+                                id = "popup_ringer",
+                                activityType = ActivityType.RINGER_MODE,
+                                title = title,
+                                subtitle = subtitle,
+                                isPositive = mode == AudioManager.RINGER_MODE_NORMAL,
+                                stateVariant = variant,
+                                accentColor = accent
+                            )
+                        )
+                    }
+                }
+                NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> {
+                    val filter = notificationManager?.currentInterruptionFilter
+                        ?: NotificationManager.INTERRUPTION_FILTER_ALL
+                    val dndOn = filter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+                        filter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+                    if (lastDndOn != dndOn) {
+                        lastDndOn = dndOn
+                        stateStore.updateSystemState { it.copy(dndOn = dndOn) }
+                        stateStore.pushActivity(
+                            IslandActivity.SystemPopupActivity(
+                                id = "popup_dnd",
+                                activityType = ActivityType.DND_STATUS,
+                                title = "Do Not Disturb",
+                                subtitle = if (dndOn) "On" else "Off",
+                                isPositive = dndOn,
+                                accentColor = if (dndOn) AuraIndigo else IosGray
+                            )
+                        )
+                    }
+                }
+                "android.net.wifi.WIFI_AP_STATE_CHANGED" -> {
+                    when (intent.getIntExtra("wifi_state", -1)) {
+                        13 -> handleHotspotStateChanged(true)
+                        11 -> handleHotspotStateChanged(false)
+                    }
+                }
             }
         }
     }
@@ -300,6 +374,16 @@ class SystemMonitors(
             Settings.Global.getInt(context.contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
         }.getOrDefault(false)
         val nfcOn = runCatching { NfcAdapter.getDefaultAdapter(context)?.isEnabled == true }.getOrDefault(false)
+        val initialRinger = audioManager?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
+        val initialFilter = notificationManager?.currentInterruptionFilter
+            ?: NotificationManager.INTERRUPTION_FILTER_ALL
+        val initialDnd = initialFilter != NotificationManager.INTERRUPTION_FILTER_ALL &&
+            initialFilter != NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        val initialHotspot = isHotspotActive()
+
+        lastRingerMode = initialRinger
+        lastDndOn = initialDnd
+        lastHotspotOn = initialHotspot
 
         stateStore.updateSystemState {
             it.copy(
@@ -307,7 +391,23 @@ class SystemMonitors(
                 batterySaverOn = saver,
                 rotationLocked = autoRotate == 0,
                 adbEnabled = usbAdb,
-                nfcOn = nfcOn
+                nfcOn = nfcOn,
+                ringerMode = initialRinger,
+                dndOn = initialDnd,
+                hotspotOn = initialHotspot
+            )
+        }
+        if (initialHotspot) {
+            stateStore.pushActivity(
+                IslandActivity.SystemPopupActivity(
+                    id = "popup_hotspot",
+                    activityType = ActivityType.HOTSPOT_STATUS,
+                    title = "Personal Hotspot",
+                    subtitle = "On",
+                    isPositive = true,
+                    expiresAtMs = Long.MAX_VALUE,
+                    accentColor = IosGreen
+                )
             )
         }
         evaluateNetworks()
@@ -336,6 +436,9 @@ class SystemMonitors(
             addAction("android.bluetooth.device.action.BATTERY_LEVEL_CHANGED")
             addAction(NfcAdapter.ACTION_ADAPTER_STATE_CHANGED)
             addAction(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED)
+            addAction(AudioManager.RINGER_MODE_CHANGED_ACTION)
+            addAction(NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED)
+            addAction("android.net.wifi.WIFI_AP_STATE_CHANGED")
         }
         ContextCompat.registerReceiver(context, systemReceiver, filter, ContextCompat.RECEIVER_EXPORTED)
 
@@ -407,6 +510,48 @@ class SystemMonitors(
                 )
             )
         }
+
+        handleHotspotStateChanged(isHotspotActive())
+    }
+
+    private fun handleHotspotStateChanged(enabled: Boolean) {
+        if (lastHotspotOn == enabled) return
+        lastHotspotOn = enabled
+        stateStore.updateSystemState { it.copy(hotspotOn = enabled) }
+        stateStore.pushActivity(
+            IslandActivity.SystemPopupActivity(
+                id = "popup_hotspot",
+                activityType = ActivityType.HOTSPOT_STATUS,
+                title = "Personal Hotspot",
+                subtitle = if (enabled) "On" else "Off",
+                isPositive = enabled,
+                expiresAtMs = if (enabled) Long.MAX_VALUE else System.currentTimeMillis() + 3_500L,
+                accentColor = if (enabled) IosGreen else IosGray
+            )
+        )
+    }
+
+    private fun isHotspotActive(): Boolean {
+        val wmEnabled = runCatching {
+            val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return@runCatching false
+            val isApMethod = wm.javaClass.getDeclaredMethod("isWifiApEnabled").apply { isAccessible = true }
+            isApMethod.invoke(wm) as? Boolean ?: false
+        }.getOrDefault(false)
+        if (wmEnabled) return true
+
+        return runCatching {
+            val cm = connectivityManager ?: return@runCatching false
+            @Suppress("DEPRECATION")
+            for (net in cm.allNetworks) {
+                val ifName = cm.getLinkProperties(net)?.interfaceName?.lowercase(Locale.ROOT) ?: continue
+                if (ifName.startsWith("ap") || ifName.startsWith("swlan") ||
+                    ifName.startsWith("softap") || ifName == "wlan1" || ifName.startsWith("rndis")
+                ) {
+                    return@runCatching true
+                }
+            }
+            false
+        }.getOrDefault(false)
     }
 
     @Suppress("DEPRECATION")

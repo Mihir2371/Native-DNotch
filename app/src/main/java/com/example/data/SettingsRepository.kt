@@ -30,11 +30,14 @@ class SettingsRepository(private val context: Context) {
         val OFFSET_Y_DP = floatPreferencesKey("offset_y_dp")
         val CORNER_RADIUS_DP = floatPreferencesKey("corner_radius_dp")
         val HAPTIC_ENABLED = booleanPreferencesKey("haptic_enabled")
+        val AUTO_EXPAND_ENABLED = booleanPreferencesKey("auto_expand_enabled")
+        val AUTO_COLLAPSE_SECONDS = intPreferencesKey("auto_collapse_seconds")
         val ALARM_LEAD_MINUTES = intPreferencesKey("alarm_lead_minutes")
         val LOW_BATTERY_THRESHOLD = intPreferencesKey("low_battery_threshold")
         val SCREENSHOT_FOLDER_URI = stringPreferencesKey("screenshot_folder_uri")
 
         fun activityKey(type: ActivityType) = booleanPreferencesKey("act_${type.name}")
+        fun autoCollapseKey(type: ActivityType) = booleanPreferencesKey("auto_collapse_${type.name}")
     }
 
     val settingsFlow: Flow<IslandSettings> = context.islandDataStore.data.map { prefs ->
@@ -45,6 +48,9 @@ class SettingsRepository(private val context: Context) {
 
         val activityMap = ActivityType.entries.associateWith { type ->
             prefs[Keys.activityKey(type)] ?: true
+        }
+        val autoCollapseMap = ActivityType.entries.associateWith { type ->
+            prefs[Keys.autoCollapseKey(type)] ?: true
         }
 
         IslandSettings(
@@ -57,10 +63,13 @@ class SettingsRepository(private val context: Context) {
             offsetYdp = (prefs[Keys.OFFSET_Y_DP] ?: 8f).coerceIn(-12f, 60f),
             cornerRadiusDp = (prefs[Keys.CORNER_RADIUS_DP] ?: 24f).coerceIn(12f, 34f),
             hapticFeedbackEnabled = prefs[Keys.HAPTIC_ENABLED] ?: true,
+            autoExpandEnabled = prefs[Keys.AUTO_EXPAND_ENABLED] ?: true,
+            autoCollapseSeconds = (prefs[Keys.AUTO_COLLAPSE_SECONDS] ?: 4).coerceIn(2, 15),
             alarmLeadMinutes = (prefs[Keys.ALARM_LEAD_MINUTES] ?: 30).coerceIn(1, 120),
             lowBatteryThreshold = (prefs[Keys.LOW_BATTERY_THRESHOLD] ?: 15).coerceIn(5, 20),
             screenshotFolderUri = prefs[Keys.SCREENSHOT_FOLDER_URI],
-            enabledActivities = activityMap
+            enabledActivities = activityMap,
+            autoCollapseActivities = autoCollapseMap
         )
     }
 
@@ -103,6 +112,14 @@ class SettingsRepository(private val context: Context) {
         context.islandDataStore.edit { it[Keys.HAPTIC_ENABLED] = enabled }
     }
 
+    suspend fun setAutoExpandEnabled(enabled: Boolean) {
+        context.islandDataStore.edit { it[Keys.AUTO_EXPAND_ENABLED] = enabled }
+    }
+
+    suspend fun setAutoCollapseSeconds(seconds: Int) {
+        context.islandDataStore.edit { it[Keys.AUTO_COLLAPSE_SECONDS] = seconds.coerceIn(2, 15) }
+    }
+
     suspend fun setAlarmLeadMinutes(minutes: Int) {
         context.islandDataStore.edit { it[Keys.ALARM_LEAD_MINUTES] = minutes.coerceIn(1, 120) }
     }
@@ -125,6 +142,16 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAllActivitiesEnabled(enabled: Boolean) {
         context.islandDataStore.edit { prefs ->
             ActivityType.entries.forEach { prefs[Keys.activityKey(it)] = enabled }
+        }
+    }
+
+    suspend fun setActivityAutoCollapse(type: ActivityType, enabled: Boolean) {
+        context.islandDataStore.edit { it[Keys.autoCollapseKey(type)] = enabled }
+    }
+
+    suspend fun setAllActivitiesAutoCollapse(enabled: Boolean) {
+        context.islandDataStore.edit { prefs ->
+            ActivityType.entries.forEach { prefs[Keys.autoCollapseKey(it)] = enabled }
         }
     }
 }

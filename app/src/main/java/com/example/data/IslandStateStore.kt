@@ -28,6 +28,11 @@ data class SystemControlState(
     val bluetoothBattery: Int? = null,
     val nfcOn: Boolean = false,
     val flashlightOn: Boolean = false,
+    val flashlightBrightness: Float = 0.8f,
+    val flashlightMaxLevel: Int = 1,
+    val ringerMode: Int = 2,
+    val dndOn: Boolean = false,
+    val hotspotOn: Boolean = false,
     val rotationLocked: Boolean = false,
     val adbEnabled: Boolean = false,
     val wirelessAdbEnabled: Boolean = false,
@@ -38,6 +43,7 @@ data class SystemControlState(
 
 interface IslandActionDelegate {
     fun toggleFlashlight()
+    fun setFlashlightBrightness(brightness: Float)
     fun toggleWifi()
     fun toggleBluetooth()
     fun toggleRotationLock()
@@ -85,6 +91,8 @@ class IslandStateStore(private val context: Context) {
 
     private var expiryJob: Job? = null
     private var recordingTickerJob: Job? = null
+    private var autoCollapseJob: Job? = null
+    private var expandedByAuto: Boolean = false
 
     init {
         startMemorySampler()
@@ -95,6 +103,19 @@ class IslandStateStore(private val context: Context) {
         // Filter out any activities whose toggle was turned off
         _activities.update { list ->
             list.filter { isActivityAllowed(it, settings) }
+        }
+        val expandedId = _expandedActivityId.value
+        if (expandedId != null) {
+            val expandedItem = _activities.value.firstOrNull { it.id == expandedId }
+            if (expandedItem == null) {
+                autoCollapseJob?.cancel()
+                autoCollapseJob = null
+                expandedByAuto = false
+                _expandedActivityId.value = null
+            } else if (expandedByAuto && !settings.isAutoCollapseEnabled(activityTypeOf(expandedItem))) {
+                autoCollapseJob?.cancel()
+                autoCollapseJob = null
+            }
         }
     }
 
@@ -121,32 +142,104 @@ class IslandStateStore(private val context: Context) {
     fun pushActivity(activity: IslandActivity) {
         if (!isActivityAllowed(activity, currentSettings)) return
 
+        val alreadyPresent = _activities.value.any { it.id == activity.id }
         _activities.update { current ->
             val filtered = current.filterNot { it.id == activity.id }
             (filtered + activity).sortedByDescending { it.priority }
         }
         ensureExpiryLoop()
+
+        val isFreshAlert = !alreadyPresent ||
+            activity is IslandActivity.SystemPopupActivity ||
+            activity is IslandActivity.NotificationBannerActivity ||
+            activity is IslandActivity.BluetoothDeviceActivity ||
+            activity is IslandActivity.CaptureCompleteActivity ||
+            activity is IslandActivity.AlarmCountdownActivity
+
+        val userHoldingThisItem = _expandedActivityId.value == activity.id && !expandedByAuto
+        val canAutoExpandSlot = _expandedActivityId.value == null || expandedByAuto
+
+        if (isExpandable(activity) && currentSettings.autoExpandEnabled && isFreshAlert && !userHoldingThisItem && canAutoExpandSlot) {
+            triggerAutoExpand(activity.id)
+        }
+    }
+
+    fun isExpandable(activity: IslandActivity?): Boolean {
+        if (activity == null) return false
+        return activityTypeOf(activity).isExpandable
+    }
+
+    private fun triggerAutoExpand(activityId: String) {
+        autoCollapseJob?.cancel()
+        autoCollapseJob = null
+        expandedByAuto = true
+        _expandedActivityId.value = activityId
+        val activity = _activities.value.firstOrNull { it.id == activityId }
+        val shouldAutoCollapse = activity == null ||
+            currentSettings.isAutoCollapseEnabled(activityTypeOf(activity))
+        if (shouldAutoCollapse) {
+            val delayMs = currentSettings.autoCollapseSeconds.coerceIn(2, 15) * 1000L
+            autoCollapseJob = scope.launch {
+                delay(delayMs)
+                if (expandedByAuto && _expandedActivityId.value == activityId) {
+                    _expandedActivityId.value = null
+                    expandedByAuto = false
+                }
+            }
+        }
+    }
+
+    fun cancelAutoCollapseOnUserInteraction() {
+        if (expandedByAuto) {
+            expandedByAuto = false
+            autoCollapseJob?.cancel()
+            autoCollapseJob = null
+        }
     }
 
     fun removeActivity(id: String) {
         _activities.update { current -> current.filterNot { it.id == id } }
         if (_expandedActivityId.value == id) {
+            autoCollapseJob?.cancel()
+            autoCollapseJob = null
+            expandedByAuto = false
             _expandedActivityId.value = null
         }
     }
 
     fun clearAllActivities() {
+        autoCollapseJob?.cancel()
+        autoCollapseJob = null
+        expandedByAuto = false
         _activities.value = emptyList()
         _expandedActivityId.value = null
     }
 
-    fun setExpandedActivity(id: String?) {
-        _expandedActivityId.value = id
+    fun setExpandedActivity(id: String?, byUser: Boolean = true) {
+        if (id != null) {
+            val target = _activities.value.firstOrNull { it.id == id }
+            if (!isExpandable(target)) return
+        }
+        autoCollapseJob?.cancel()
+        autoCollapseJob = null
+        if (id == null) {
+            expandedByAuto = false
+            _expandedActivityId.value = null
+        } else if (byUser) {
+            expandedByAuto = false
+            _expandedActivityId.value = id
+        } else {
+            triggerAutoExpand(id)
+        }
     }
 
     fun toggleExpanded(defaultId: String?) {
         val current = _expandedActivityId.value
-        _expandedActivityId.value = if (current != null) null else defaultId
+        if (current != null) {
+            setExpandedActivity(null, byUser = true)
+        } else {
+            setExpandedActivity(defaultId, byUser = true)
+        }
     }
 
     fun startOrUpdateRecording(mode: RecordingMode) {
@@ -321,21 +414,25 @@ class IslandStateStore(private val context: Context) {
         }
     }
 
-    fun isActivityAllowed(activity: IslandActivity, settings: IslandSettings): Boolean {
+    fun activityTypeOf(activity: IslandActivity): ActivityType {
         return when (activity) {
-            is IslandActivity.CallActivity -> settings.isActivityEnabled(ActivityType.CALL_ACTIVITY)
-            is IslandActivity.MediaActivity -> settings.isActivityEnabled(ActivityType.MEDIA_PLAYER)
-            is IslandActivity.RecordingActivity -> settings.isActivityEnabled(ActivityType.RECORDING_LIVE)
-            is IslandActivity.NavigationActivity -> settings.isActivityEnabled(ActivityType.MAPS_NAVIGATION)
-            is IslandActivity.TimerActivity -> settings.isActivityEnabled(ActivityType.TIMER_STOPWATCH)
-            is IslandActivity.StopwatchActivity -> settings.isActivityEnabled(ActivityType.TIMER_STOPWATCH)
-            is IslandActivity.LiveTaskActivity -> settings.isActivityEnabled(ActivityType.LIVE_ACTIVITIES)
-            is IslandActivity.AlarmCountdownActivity -> settings.isActivityEnabled(ActivityType.ALARM_PRE_ALERT)
-            is IslandActivity.CaptureCompleteActivity -> settings.isActivityEnabled(ActivityType.SCREENSHOT_CAPTURE)
-            is IslandActivity.NotificationBannerActivity -> settings.isActivityEnabled(ActivityType.NOTIFICATION_BANNER)
-            is IslandActivity.BluetoothDeviceActivity -> settings.isActivityEnabled(ActivityType.BLUETOOTH_DEVICE)
-            is IslandActivity.SystemPopupActivity -> settings.isActivityEnabled(activity.activityType)
+            is IslandActivity.CallActivity -> ActivityType.CALL_ACTIVITY
+            is IslandActivity.MediaActivity -> ActivityType.MEDIA_PLAYER
+            is IslandActivity.RecordingActivity -> ActivityType.RECORDING_LIVE
+            is IslandActivity.NavigationActivity -> ActivityType.MAPS_NAVIGATION
+            is IslandActivity.TimerActivity -> ActivityType.TIMER_STOPWATCH
+            is IslandActivity.StopwatchActivity -> ActivityType.TIMER_STOPWATCH
+            is IslandActivity.LiveTaskActivity -> ActivityType.LIVE_ACTIVITIES
+            is IslandActivity.AlarmCountdownActivity -> ActivityType.ALARM_PRE_ALERT
+            is IslandActivity.CaptureCompleteActivity -> ActivityType.SCREENSHOT_CAPTURE
+            is IslandActivity.NotificationBannerActivity -> ActivityType.NOTIFICATION_BANNER
+            is IslandActivity.BluetoothDeviceActivity -> ActivityType.BLUETOOTH_DEVICE
+            is IslandActivity.SystemPopupActivity -> activity.activityType
         }
+    }
+
+    fun isActivityAllowed(activity: IslandActivity, settings: IslandSettings): Boolean {
+        return settings.isActivityEnabled(activityTypeOf(activity))
     }
 
     private fun ensureExpiryLoop() {
