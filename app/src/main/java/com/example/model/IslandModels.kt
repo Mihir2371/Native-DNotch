@@ -1,0 +1,222 @@
+package com.example.model
+
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.Color
+
+enum class IslandStyleMode(val displayName: String, val subtitle: String) {
+    DYNAMIC_ISLAND(
+        displayName = "Dynamic Island",
+        subtitle = "Floating iOS pill capsule with detached split bubbles"
+    ),
+    IPHONE_13_NOTCH(
+        displayName = "iPhone 13 Notch",
+        subtitle = "Top-flush notch tailored to mask waterdroplet cutouts"
+    )
+}
+
+enum class SplitBubbleMode(val maxBubbles: Int, val label: String) {
+    SINGLE(1, "Single"),
+    DUAL(2, "Dual Split"),
+    TRIPLE(3, "Triple Split")
+}
+
+enum class ActivityCategory(val title: String) {
+    CONNECTIVITY("System & Connectivity"),
+    POWER("Power & Battery"),
+    ALARMS_MEDIA("Alarms, Media & Privacy"),
+    LIVE_TASKS("Live Activities & Captures"),
+    COMMS("Calls & Quick Reply")
+}
+
+enum class ActivityType(
+    val label: String,
+    val description: String,
+    val category: ActivityCategory
+) {
+    WIFI_STATUS("Wi-Fi Popup", "Show popup when Wi-Fi connects or toggles", ActivityCategory.CONNECTIVITY),
+    VPN_STATUS("VPN Tunnel Popup", "Show popup when VPN connects or disconnects", ActivityCategory.CONNECTIVITY),
+    BLUETOOTH_STATUS("Bluetooth Toggle", "Show popup when Bluetooth turns on or off", ActivityCategory.CONNECTIVITY),
+    BLUETOOTH_DEVICE("Bluetooth Device & Battery", "Connected device name and live battery %", ActivityCategory.CONNECTIVITY),
+    NFC_STATUS("NFC Toggle", "Show popup when NFC turns on or off", ActivityCategory.CONNECTIVITY),
+    FLASHLIGHT("Flashlight Popup", "Show torch state & quick toggle in island", ActivityCategory.CONNECTIVITY),
+    ROTATION_LOCK("Rotation Lock", "Show orientation lock on/off popup", ActivityCategory.CONNECTIVITY),
+    DEBUGGING_STATUS("USB & Wireless Debugging", "Alert when ADB or Wireless ADB toggles", ActivityCategory.CONNECTIVITY),
+    CHARGING_STATE("Charging Connected", "Animated charging & disconnect capsule", ActivityCategory.POWER),
+    BATTERY_SAVER("Battery Saver Mode", "Alert when Battery Saver turns on or off", ActivityCategory.POWER),
+    LOW_BATTERY("Low Battery Threshold", "Alert below custom 5%–20% battery level", ActivityCategory.POWER),
+    ALARM_PRE_ALERT("Alarm About to Ring", "Pre-ring countdown (1 min – 2 hr before)", ActivityCategory.ALARMS_MEDIA),
+    MEDIA_PLAYER("Media Player", "Controls, live waveform & album art", ActivityCategory.ALARMS_MEDIA),
+    PRIVACY_DOTS("iOS Privacy Dots", "Mic (orange) & Camera (green) indicators", ActivityCategory.ALARMS_MEDIA),
+    LIVE_ACTIVITIES("Live Activities", "Deliveries, rides, downloads, uploads, installs, file ops", ActivityCategory.LIVE_TASKS),
+    RECORDING_LIVE("Screen / Voice Recording", "Live recording timer & pause/stop controls", ActivityCategory.LIVE_TASKS),
+    SCREENSHOT_CAPTURE("Screenshot & Recording Done", "Folder watcher popup for new captures", ActivityCategory.LIVE_TASKS),
+    CALL_ACTIVITY("Incoming & Ongoing Calls", "Answer, decline, mute, speaker & timer", ActivityCategory.COMMS),
+    NOTIFICATION_BANNER("Notification Quick Reply", "Interactive banner with inline quick reply", ActivityCategory.COMMS)
+}
+
+enum class ShortcutAction(val label: String) {
+    FLASHLIGHT("Flashlight"),
+    WIFI("Wi-Fi"),
+    BLUETOOTH("Bluetooth"),
+    ROTATION_LOCK("Rotation"),
+    BATTERY_SAVER("Low Power"),
+    VOICE_RECORD("Voice Rec"),
+    SCREEN_RECORD("Screen Rec"),
+    CAMERA("Camera")
+}
+
+enum class LiveTaskCategory(val label: String) {
+    DELIVERY("Delivery"),
+    RIDE("Ride"),
+    DOWNLOAD("Download"),
+    UPLOAD("Upload"),
+    INSTALL("Install"),
+    COPY("Copy"),
+    DELETE("Delete"),
+    MOVE("Move"),
+    QUICK_SHARE("Quick Share"),
+    TRANSFER("Transfer")
+}
+
+enum class RecordingMode(val label: String) {
+    VOICE("Voice Memo"),
+    SCREEN("Screen Rec")
+}
+
+data class PrivacyStatus(
+    val micActive: Boolean = false,
+    val cameraActive: Boolean = false,
+    val locationActive: Boolean = false
+) {
+    val hasAny: Boolean get() = micActive || cameraActive || locationActive
+}
+
+sealed interface IslandActivity {
+    val id: String
+    val priority: Int
+    val badgeTitle: String
+    val accentColor: Color
+
+    data class CallActivity(
+        override val id: String = "call_active",
+        val callerName: String,
+        val subtitle: String,
+        val isIncoming: Boolean,
+        val isMuted: Boolean = false,
+        val isSpeakerOn: Boolean = false,
+        val startedAtMs: Long = System.currentTimeMillis(),
+        val notificationKey: String? = null
+    ) : IslandActivity {
+        override val priority: Int = 100
+        override val badgeTitle: String = callerName
+        override val accentColor: Color = if (isIncoming) Color(0xFF34D399) else Color(0xFF22C55E)
+    }
+
+    data class RecordingActivity(
+        override val id: String = "recording_live",
+        val mode: RecordingMode,
+        val isRecording: Boolean = true,
+        val isPaused: Boolean = false,
+        val startedAtMs: Long = System.currentTimeMillis(),
+        val accumulatedMs: Long = 0L
+    ) : IslandActivity {
+        override val priority: Int = 90
+        override val badgeTitle: String = mode.label
+        override val accentColor: Color = Color(0xFFEF4444)
+    }
+
+    data class NotificationBannerActivity(
+        override val id: String,
+        val appName: String,
+        val sender: String,
+        val message: String,
+        val canQuickReply: Boolean = true,
+        val notificationKey: String? = null,
+        val expiresAtMs: Long = System.currentTimeMillis() + 12_000L,
+        override val accentColor: Color = Color(0xFF38BDF8)
+    ) : IslandActivity {
+        override val priority: Int = 85
+        override val badgeTitle: String = sender
+    }
+
+    data class AlarmCountdownActivity(
+        override val id: String = "alarm_countdown",
+        val label: String,
+        val triggerTimeMs: Long,
+        val minutesRemaining: Int,
+        val formattedTime: String
+    ) : IslandActivity {
+        override val priority: Int = 80
+        override val badgeTitle: String = "Alarm ${minutesRemaining}m"
+        override val accentColor: Color = Color(0xFFFB923C)
+    }
+
+    data class CaptureCompleteActivity(
+        override val id: String,
+        val isVideo: Boolean,
+        val fileName: String,
+        val folderName: String,
+        val thumbnail: Bitmap? = null,
+        val uriString: String? = null,
+        val expiresAtMs: Long = System.currentTimeMillis() + 6_500L
+    ) : IslandActivity {
+        override val priority: Int = 78
+        override val badgeTitle: String = if (isVideo) "Recorded" else "Screenshot"
+        override val accentColor: Color = Color(0xFFA78BFA)
+    }
+
+    data class SystemPopupActivity(
+        override val id: String,
+        val activityType: ActivityType,
+        val title: String,
+        val subtitle: String,
+        val isPositive: Boolean = true,
+        val batteryPercent: Int? = null,
+        val expiresAtMs: Long = System.currentTimeMillis() + 4_500L,
+        override val accentColor: Color = Color(0xFF38BDF8)
+    ) : IslandActivity {
+        override val priority: Int = 75
+        override val badgeTitle: String = title
+    }
+
+    data class BluetoothDeviceActivity(
+        override val id: String = "bt_device",
+        val deviceName: String,
+        val batteryPercent: Int?,
+        val isConnected: Boolean,
+        val expiresAtMs: Long = System.currentTimeMillis() + 6_000L
+    ) : IslandActivity {
+        override val priority: Int = 72
+        override val badgeTitle: String = deviceName
+        override val accentColor: Color = Color(0xFF60A5FA)
+    }
+
+    data class LiveTaskActivity(
+        override val id: String,
+        val category: LiveTaskCategory,
+        val title: String,
+        val subtitle: String,
+        val progress: Float, // 0f..1f
+        val isIndeterminate: Boolean = false,
+        val etaText: String = "",
+        val packageName: String = "",
+        override val accentColor: Color = Color(0xFF34D399)
+    ) : IslandActivity {
+        override val priority: Int = 60
+        override val badgeTitle: String = title
+    }
+
+    data class MediaActivity(
+        override val id: String = "media_player",
+        val title: String,
+        val artist: String,
+        val isPlaying: Boolean,
+        val progress: Float = 0.35f,
+        val artwork: Bitmap? = null,
+        val packageName: String = "",
+        override val accentColor: Color = Color(0xFF38BDF8)
+    ) : IslandActivity {
+        override val priority: Int = 50
+        override val badgeTitle: String = title
+    }
+}

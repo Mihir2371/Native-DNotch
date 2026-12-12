@@ -1,0 +1,6 @@
+{
+  "name": "NotchAura",
+  "description": "Lightweight Dynamic Island and iPhone 13 Notch overlay with live activities, system popups, privacy dots, and interactive shortcuts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

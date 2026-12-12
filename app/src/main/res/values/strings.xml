@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">NotchAura</string>
+    <string name="notification_listener_label">NotchAura Live Island Listener</string>
+    <string name="service_channel_name">Dynamic Island Service</string>
+    <string name="service_channel_desc">Keeps NotchAura floating capsule active and lightweight</string>
+    <string name="service_notification_title">NotchAura is active</string>
+    <string name="service_notification_text">Tap to customize Dynamic Island &amp; Notch Mode</string>
+    <string name="tab_studio">Studio</string>
+    <string name="tab_activities">Activities</string>
+    <string name="tab_shortcuts">Shortcuts</string>
+    <string name="tab_triggers">Live Test</string>
+</resources>
