@@ -1873,36 +1873,31 @@ fun HotspotChainIcon(
     Canvas(modifier = modifier.size(size)) {
         val s = this.size.minDimension
         if (s <= 1f) return@Canvas
-        val stroke = s * 0.118f
-        val linkW = s * 0.49f
-        val linkH = s * 0.45f
-        val linkOffset = s * 0.145f
 
-        rotate(degrees = -16f, pivot = center) {
-            val leftTopLeft = Offset(center.x - linkOffset - linkW / 2f, center.y - linkH / 2f)
-            val rightTopLeft = Offset(center.x + linkOffset - linkW / 2f, center.y - linkH / 2f)
-            val linkSize = Size(linkW, linkH)
+        // Two clean, interlocking capsule links in the familiar iOS
+        // Personal Hotspot silhouette.
+        val linkWidth = s * 0.60f
+        val linkHeight = s * 0.34f
+        val strokeWidth = s * 0.105f
+        val corner = CornerRadius(linkHeight / 2f, linkHeight / 2f)
+        val centerOffset = s * 0.115f
 
-            // Left open chain link (loops left & top, hooks right into opposite link)
-            drawArc(
+        rotate(degrees = -42f, pivot = center) {
+            drawRoundRect(
                 color = color,
-                startAngle = 112f,
-                sweepAngle = 236f,
-                useCenter = false,
-                topLeft = leftTopLeft,
-                size = linkSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                topLeft = Offset(center.x - centerOffset - linkWidth / 2f,
+                    center.y - centerOffset - linkHeight / 2f),
+                size = Size(linkWidth, linkHeight),
+                cornerRadius = corner,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
-
-            // Right open chain link (loops right & bottom, hooks left into opposite link)
-            drawArc(
+            drawRoundRect(
                 color = color,
-                startAngle = 292f,
-                sweepAngle = 236f,
-                useCenter = false,
-                topLeft = rightTopLeft,
-                size = linkSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                topLeft = Offset(center.x + centerOffset - linkWidth / 2f,
+                    center.y + centerOffset - linkHeight / 2f),
+                size = Size(linkWidth, linkHeight),
+                cornerRadius = corner,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
         }
     }
