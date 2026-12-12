@@ -645,7 +645,14 @@ private fun CompactIslandContent(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            PrivacyDotsIndicator(privacyStatus = privacyStatus)
+            // The iOS hotspot capsule is intentionally just the green chain glyph
+            // on the left, with the rest of the black Dynamic Island left empty.
+            if (!(primaryActivity is IslandActivity.SystemPopupActivity &&
+                    primaryActivity.activityType == ActivityType.HOTSPOT_STATUS &&
+                    primaryActivity.isPositive)
+            ) {
+                PrivacyDotsIndicator(privacyStatus = privacyStatus)
+            }
             when (primaryActivity) {
                 is IslandActivity.MediaActivity -> {
                     AnimatedAudioVisualizer(
