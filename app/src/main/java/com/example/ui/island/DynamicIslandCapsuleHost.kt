@@ -1,13 +1,16 @@
 package com.example.ui.island
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -171,7 +174,7 @@ fun DynamicIslandCapsuleHost(
     val animatedWidth = animateDpAsState(
         targetValue = targetWidth,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = if (isMinHeightPill || isIncomingCallPill) Spring.StiffnessMedium else Spring.StiffnessMediumLow
         ),
         label = "island_width"
@@ -241,7 +244,7 @@ fun DynamicIslandCapsuleHost(
                     .widthIn(max = 382.dp)
                     .animateContentSize(
                         animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            dampingRatio = Spring.DampingRatioNoBouncy,
                             stiffness = Spring.StiffnessMediumLow
                         )
                     )
@@ -282,26 +285,37 @@ fun DynamicIslandCapsuleHost(
                     .testTag("dynamic_island_capsule"),
                 contentAlignment = Alignment.Center
             ) {
-                if (isExpanded) {
-                    ExpandedActivityCard(
-                        activity = primaryActivity,
-                        systemState = systemState,
-                        stateStore = stateStore,
-                        hardwareController = hardwareController,
-                        onCollapse = {
-                            onRequestTextInputFocus(false)
-                            stateStore.setExpandedActivity(null)
-                        },
-                        onRequestTextInputFocus = onRequestTextInputFocus
-                    )
-                } else {
-                    CompactIslandContent(
-                        primaryActivity = primaryActivity,
-                        privacyStatus = privacyStatus,
-                        systemState = systemState,
-                        isNotchMode = isNotchMode,
-                        compactHeight = compactHeight
-                    )
+                AnimatedContent(
+                    targetState = isExpanded,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(180)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(220))) togetherWith
+                            (fadeOut(animationSpec = tween(110)) +
+                                scaleOut(targetScale = 0.985f, animationSpec = tween(130)))
+                    },
+                    label = "island_content_transition"
+                ) { expanded ->
+                    if (expanded) {
+                        ExpandedActivityCard(
+                            activity = primaryActivity,
+                            systemState = systemState,
+                            stateStore = stateStore,
+                            hardwareController = hardwareController,
+                            onCollapse = {
+                                onRequestTextInputFocus(false)
+                                stateStore.setExpandedActivity(null)
+                            },
+                            onRequestTextInputFocus = onRequestTextInputFocus
+                        )
+                    } else {
+                        CompactIslandContent(
+                            primaryActivity = primaryActivity,
+                            privacyStatus = privacyStatus,
+                            systemState = systemState,
+                            isNotchMode = isNotchMode,
+                            compactHeight = compactHeight
+                        )
+                    }
                 }
             }
 
