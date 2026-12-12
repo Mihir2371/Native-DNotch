@@ -246,17 +246,17 @@ fun StudioScreen(
                         ) {
                             Icon(Icons.Filled.Layers, contentDescription = null, tint = AuraCyan)
                             Column {
-                                Text("System-Wide Overlay", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                                Text("Accessibility Overlay", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
                                 Text(
-                                    text = if (overlayRunning) "Running above all apps"
-                                    else "Enable overlay to float over home & apps",
+                                    text = if (overlayRunning && settings.islandEnabled) "Active over status bar & apps"
+                                    else "Enable Accessibility Overlay to float over status bar",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = TextSecondary
                                 )
                             }
                         }
                         Switch(
-                            checked = settings.islandEnabled && overlayRunning,
+                            checked = settings.islandEnabled && (overlayRunning || hasOverlayPermission),
                             onCheckedChange = { wantOn ->
                                 if (wantOn) {
                                     if (!viewModel.startOverlayIfPermitted()) {
@@ -276,7 +276,7 @@ fun StudioScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         PermissionStatusChip(
-                            label = if (hasOverlayPermission) "Overlay OK" else "Grant Overlay",
+                            label = if (hasOverlayPermission) "Access Overlay OK" else "Enable Access",
                             granted = hasOverlayPermission,
                             onClick = onRequestOverlayPermission,
                             modifier = Modifier.weight(1f)

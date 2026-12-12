@@ -1,18 +1,15 @@
 package com.example.service
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.app.Service
+import android.accessibilityservice.AccessibilityService
+import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
-import android.os.IBinder
 import android.provider.Settings
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -22,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.app.NotificationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -34,9 +30,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import com.example.MainActivity
 import com.example.NotchAuraApp
-import com.example.R
 import com.example.model.IslandSettings
 import com.example.ui.island.DynamicIslandCapsuleHost
 import com.example.ui.theme.NotchAuraTheme
@@ -46,7 +40,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
-class DynamicIslandOverlayService : Service() {
+class IslandAccessibilityService : AccessibilityService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var windowManager: WindowManager? = null
@@ -54,59 +48,59 @@ class DynamicIslandOverlayService : Service() {
     private var overlayLifecycleOwner: OverlayLifecycleOwner? = null
     private var layoutParams: WindowManager.LayoutParams? = null
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onCreate() {
-        super.onCreate()
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildForegroundNotification())
-
-        val app = application as NotchAuraApp
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        val app = application as? NotchAuraApp ?: return
         app.islandStateStore.setOverlayRunning(true)
 
-        if (Settings.canDrawOverlays(this)) {
-            attachOverlayWindow(app)
-        } else {
-            stopSelf()
+        serviceScope.launch {
+            app.settingsRepository.settingsFlow.collect { settings ->
+                if (settings.islandEnabled) {
+                    if (overlayView == null) {
+                        attachAccessibilityOverlay(app)
+                    }
+                } else {
+                    detachAccessibilityOverlay()
+                }
+            }
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        return START_STICKY
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Event types are intentionally empty to keep memory and CPU usage near zero.
+    }
+
+    override fun onInterrupt() {
+        detachAccessibilityOverlay()
     }
 
     override fun onDestroy() {
         val app = application as? NotchAuraApp
         app?.islandStateStore?.setOverlayRunning(false)
-        detachOverlayWindow()
+        detachAccessibilityOverlay()
+        if (instance === this) instance = null
         serviceScope.cancel()
         super.onDestroy()
     }
 
-    private fun attachOverlayWindow(app: NotchAuraApp) {
+    private fun attachAccessibilityOverlay(app: NotchAuraApp) {
+        if (overlayView != null) return
         val wm = getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         windowManager = wm
 
-        val owner = OverlayLifecycleOwner()
-        owner.performRestore()
-        owner.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-        owner.handleLifecycleEvent(Lifecycle.Event.ON_START)
-        owner.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        val owner = OverlayLifecycleOwner().apply {
+            performRestore()
+            handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+            handleLifecycleEvent(Lifecycle.Event.ON_START)
+            handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
         overlayLifecycleOwner = owner
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            } else {
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE
-            },
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
@@ -160,14 +154,6 @@ class DynamicIslandOverlayService : Service() {
 
         overlayView = composeView
         runCatching { wm.addView(composeView, params) }
-
-        serviceScope.launch {
-            app.settingsRepository.settingsFlow.collect { settings ->
-                if (!settings.islandEnabled) {
-                    stopSelf()
-                }
-            }
-        }
     }
 
     private fun updateWindowFocusability(focusable: Boolean) {
@@ -187,7 +173,7 @@ class DynamicIslandOverlayService : Service() {
         runCatching { wm.updateViewLayout(view, params) }
     }
 
-    private fun detachOverlayWindow() {
+    private fun detachAccessibilityOverlay() {
         overlayLifecycleOwner?.apply {
             handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
             handleLifecycleEvent(Lifecycle.Event.ON_STOP)
@@ -198,46 +184,6 @@ class DynamicIslandOverlayService : Service() {
             runCatching { windowManager?.removeViewImmediate(view) }
         }
         overlayView = null
-    }
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.service_channel_name),
-                NotificationManager.IMPORTANCE_MIN
-            ).apply {
-                description = getString(R.string.service_channel_desc)
-                setShowBadge(false)
-            }
-            nm.createNotificationChannel(channel)
-        }
-    }
-
-    private fun buildForegroundNotification(): Notification {
-        val openIntent = PendingIntent.getActivity(
-            this,
-            0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE
-        )
-        val stopIntent = PendingIntent.getService(
-            this,
-            1,
-            Intent(this, DynamicIslandOverlayService::class.java).apply { action = ACTION_STOP },
-            PendingIntent.FLAG_IMMUTABLE
-        )
-
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle(getString(R.string.service_notification_title))
-            .setContentText(getString(R.string.service_notification_text))
-            .setContentIntent(openIntent)
-            .addAction(0, "Stop", stopIntent)
-            .setOngoing(true)
-            .setSilent(true)
-            .build()
     }
 
     private class OverlayLifecycleOwner : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -259,21 +205,26 @@ class DynamicIslandOverlayService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "notchaura_overlay_channel"
-        private const val NOTIFICATION_ID = 1042
-        private const val ACTION_STOP = "com.example.action.STOP_OVERLAY"
+        @Volatile
+        private var instance: IslandAccessibilityService? = null
 
-        fun start(context: Context) {
-            val intent = Intent(context, DynamicIslandOverlayService::class.java)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+        fun isConnected(): Boolean = instance != null
+
+        fun isEnabledInSettings(context: Context): Boolean {
+            if (instance != null) return true
+            val expectedComponent = ComponentName(context, IslandAccessibilityService::class.java).flattenToString()
+            val enabledServices = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: return false
+            val splitter = TextUtils.SimpleStringSplitter(':')
+            splitter.setString(enabledServices)
+            while (splitter.hasNext()) {
+                if (splitter.next().equals(expectedComponent, ignoreCase = true)) {
+                    return true
+                }
             }
-        }
-
-        fun stop(context: Context) {
-            context.stopService(Intent(context, DynamicIslandOverlayService::class.java))
+            return false
         }
     }
 }

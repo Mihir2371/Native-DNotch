@@ -3,7 +3,6 @@ package com.example
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -48,6 +47,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.service.IslandAccessibilityService
 import com.example.ui.MainViewModel
 import com.example.ui.screens.ActivitiesScreen
 import com.example.ui.screens.LiveTestScreen
@@ -90,7 +90,9 @@ private fun NotchAuraRootScreen(viewModel: MainViewModel) {
     val listenerConnected by viewModel.listenerConnected.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var hasOverlayPerm by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var hasAccessibilityOverlay by remember {
+        mutableStateOf(IslandAccessibilityService.isEnabledInSettings(context))
+    }
     var hasNotifPerm by remember {
         mutableStateOf(
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -101,12 +103,9 @@ private fun NotchAuraRootScreen(viewModel: MainViewModel) {
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasOverlayPerm = Settings.canDrawOverlays(context)
+                hasAccessibilityOverlay = IslandAccessibilityService.isEnabledInSettings(context)
                 hasNotifPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-                if (hasOverlayPerm && settings.islandEnabled && !overlayRunning) {
-                    viewModel.startOverlayIfPermitted()
-                }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -187,14 +186,10 @@ private fun NotchAuraRootScreen(viewModel: MainViewModel) {
                     ramUsageMb = ramUsageMb,
                     overlayRunning = overlayRunning,
                     listenerConnected = listenerConnected,
-                    hasOverlayPermission = hasOverlayPerm,
+                    hasOverlayPermission = hasAccessibilityOverlay,
                     hasNotificationPermission = hasNotifPerm,
                     onRequestOverlayPermission = {
-                        val intent = Intent(
-                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                            Uri.parse("package:${context.packageName}")
-                        )
-                        context.startActivity(intent)
+                        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     },
                     onRequestNotificationListener = {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))

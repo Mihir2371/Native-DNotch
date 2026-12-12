@@ -1,10 +1,8 @@
 <resources>
     <string name="app_name">NotchAura</string>
     <string name="notification_listener_label">NotchAura Live Island Listener</string>
-    <string name="service_channel_name">Dynamic Island Service</string>
-    <string name="service_channel_desc">Keeps NotchAura floating capsule active and lightweight</string>
-    <string name="service_notification_title">NotchAura is active</string>
-    <string name="service_notification_text">Tap to customize Dynamic Island &amp; Notch Mode</string>
+    <string name="accessibility_service_label">NotchAura Dynamic Island</string>
+    <string name="accessibility_service_desc">Displays the lightweight Dynamic Island and iPhone 13 Notch overlay across the status bar without reading screen content.</string>
     <string name="tab_studio">Studio</string>
     <string name="tab_activities">Activities</string>
     <string name="tab_shortcuts">Shortcuts</string>

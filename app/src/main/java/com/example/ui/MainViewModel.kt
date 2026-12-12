@@ -3,7 +3,6 @@ package com.example.ui
 import android.app.Application
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.NotchAuraApp
@@ -15,7 +14,7 @@ import com.example.model.LiveTaskCategory
 import com.example.model.RecordingMode
 import com.example.model.ShortcutAction
 import com.example.model.SplitBubbleMode
-import com.example.service.DynamicIslandOverlayService
+import com.example.service.IslandAccessibilityService
 import com.example.ui.theme.AuraAmber
 import com.example.ui.theme.AuraCoral
 import com.example.ui.theme.AuraCyan
@@ -48,18 +47,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setIslandEnabled(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.setIslandEnabled(enabled)
-            if (enabled && Settings.canDrawOverlays(app)) {
-                DynamicIslandOverlayService.start(app)
-            } else if (!enabled) {
-                DynamicIslandOverlayService.stop(app)
-            }
         }
     }
 
     fun startOverlayIfPermitted(): Boolean {
-        if (Settings.canDrawOverlays(app)) {
+        if (IslandAccessibilityService.isEnabledInSettings(app)) {
             viewModelScope.launch { settingsRepository.setIslandEnabled(true) }
-            DynamicIslandOverlayService.start(app)
             return true
         }
         return false
@@ -284,6 +277,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleDemoPrivacyDots(mic: Boolean, camera: Boolean) {
         stateStore.setPrivacyStatus { it.copy(micActive = mic, cameraActive = camera) }
+    }
+
+    fun triggerMapsNavigation() {
+        stateStore.pushActivity(
+            IslandActivity.NavigationActivity(
+                maneuver = com.example.model.ManeuverType.TURN_RIGHT,
+                distanceText = "250 m",
+                instruction = "Turn right onto Market St",
+                etaText = "12 min • 4.2 km",
+                destination = "Downtown Station"
+            )
+        )
+    }
+
+    fun triggerTimer(minutes: Int = 5) {
+        stateStore.startTimer(durationMs = minutes * 60_000L, label = "${minutes}m Timer")
+    }
+
+    fun triggerStopwatch() {
+        stateStore.startStopwatch(label = "Stopwatch")
     }
 
     fun triggerTripleSplitDemo() {

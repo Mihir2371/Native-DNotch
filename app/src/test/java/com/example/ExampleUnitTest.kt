@@ -4,6 +4,7 @@ import com.example.model.ActivityType
 import com.example.model.IslandActivity
 import com.example.model.IslandSettings
 import com.example.model.LiveTaskCategory
+import com.example.model.ManeuverType
 import com.example.model.PrivacyStatus
 import com.example.model.SplitBubbleMode
 import org.junit.Assert.assertEquals
@@ -22,15 +23,23 @@ class ExampleUnitTest {
         assertEquals(SplitBubbleMode.TRIPLE, settings.splitBubbleMode)
         assertTrue(ActivityType.entries.all { settings.isActivityEnabled(it) })
 
-        val disabledCall = settings.copy(
-            enabledActivities = settings.enabledActivities + (ActivityType.CALL_ACTIVITY to false)
+        val disabledNav = settings.copy(
+            enabledActivities = settings.enabledActivities + (ActivityType.MAPS_NAVIGATION to false)
         )
-        assertFalse(disabledCall.isActivityEnabled(ActivityType.CALL_ACTIVITY))
+        assertFalse(disabledNav.isActivityEnabled(ActivityType.MAPS_NAVIGATION))
     }
 
     @Test
     fun activityPrioritiesOrderCorrectly() {
         val call = IslandActivity.CallActivity(callerName = "Maya", subtitle = "Incoming", isIncoming = true)
+        val nav = IslandActivity.NavigationActivity(
+            maneuver = ManeuverType.TURN_RIGHT,
+            distanceText = "250 m",
+            instruction = "Turn right",
+            etaText = "12 min"
+        )
+        val timer = IslandActivity.TimerActivity(totalDurationMs = 300_000L, endTimeMs = 400_000L)
+        val sw = IslandActivity.StopwatchActivity()
         val task = IslandActivity.LiveTaskActivity(
             id = "t1",
             category = LiveTaskCategory.DELIVERY,
@@ -40,10 +49,13 @@ class ExampleUnitTest {
         )
         val media = IslandActivity.MediaActivity(title = "Track", artist = "Artist", isPlaying = true)
 
-        val sorted = listOf(media, task, call).sortedByDescending { it.priority }
+        val sorted = listOf(media, task, sw, timer, nav, call).sortedByDescending { it.priority }
         assertEquals(call.id, sorted[0].id)
-        assertEquals(task.id, sorted[1].id)
-        assertEquals(media.id, sorted[2].id)
+        assertEquals(nav.id, sorted[1].id)
+        assertEquals(timer.id, sorted[2].id)
+        assertEquals(sw.id, sorted[3].id)
+        assertEquals(task.id, sorted[4].id)
+        assertEquals(media.id, sorted[5].id)
     }
 
     @Test

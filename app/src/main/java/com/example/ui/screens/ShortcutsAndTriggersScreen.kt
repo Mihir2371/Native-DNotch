@@ -207,8 +207,11 @@ fun LiveTestScreen(
         }
 
         item {
-            TriggerSectionCard(title = "Featured Multi-Task & Calls") {
+            TriggerSectionCard(title = "Featured Multi-Task, Nav & Clocks") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TriggerChip("Google Maps Nav", AuraEmerald) { viewModel.triggerMapsNavigation() }
+                    TriggerChip("5m Timer", AuraOrange) { viewModel.triggerTimer(5) }
+                    TriggerChip("Stopwatch", AuraCyan) { viewModel.triggerStopwatch() }
                     TriggerChip("Triple Split Combo", AuraCyan) { viewModel.triggerTripleSplitDemo() }
                     TriggerChip("Incoming Call", AuraEmerald) { viewModel.triggerIncomingCall() }
                     TriggerChip("Media Player", AuraViolet) { viewModel.triggerMediaPlayer() }

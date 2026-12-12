@@ -7,6 +7,7 @@ import com.example.model.IslandActivity
 import com.example.model.IslandSettings
 import com.example.model.PrivacyStatus
 import com.example.model.RecordingMode
+import com.example.system.IslandNotificationListenerService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -191,6 +192,126 @@ class IslandStateStore(private val context: Context) {
         }
     }
 
+    fun startTimer(durationMs: Long = 5 * 60_000L, label: String = "Timer") {
+        if (!currentSettings.isActivityEnabled(ActivityType.TIMER_STOPWATCH)) return
+        val now = System.currentTimeMillis()
+        pushActivity(
+            IslandActivity.TimerActivity(
+                label = label,
+                totalDurationMs = durationMs,
+                endTimeMs = now + durationMs,
+                remainingWhenPausedMs = durationMs,
+                isPaused = false
+            )
+        )
+    }
+
+    fun toggleTimerPause() {
+        val timer = _activities.value.filterIsInstance<IslandActivity.TimerActivity>().firstOrNull() ?: return
+        if (timer.notificationKey != null) {
+            IslandNotificationListenerService.triggerNamedAction(
+                timer.notificationKey,
+                if (timer.isPaused) listOf("resume", "start") else listOf("pause")
+            )
+        }
+        val now = System.currentTimeMillis()
+        val updated = if (timer.isPaused) {
+            timer.copy(isPaused = false, endTimeMs = now + timer.remainingWhenPausedMs)
+        } else {
+            val rem = (timer.endTimeMs - now).coerceAtLeast(0L)
+            timer.copy(isPaused = true, remainingWhenPausedMs = rem)
+        }
+        pushActivity(updated)
+    }
+
+    fun addOneMinuteToTimer() {
+        val timer = _activities.value.filterIsInstance<IslandActivity.TimerActivity>().firstOrNull() ?: return
+        if (timer.notificationKey != null) {
+            IslandNotificationListenerService.triggerNamedAction(timer.notificationKey, listOf("+1", "add"))
+        }
+        val extra = 60_000L
+        val updated = if (timer.isPaused) {
+            timer.copy(
+                totalDurationMs = timer.totalDurationMs + extra,
+                remainingWhenPausedMs = timer.remainingWhenPausedMs + extra
+            )
+        } else {
+            timer.copy(
+                totalDurationMs = timer.totalDurationMs + extra,
+                endTimeMs = timer.endTimeMs + extra
+            )
+        }
+        pushActivity(updated)
+    }
+
+    fun stopTimer() {
+        val timer = _activities.value.filterIsInstance<IslandActivity.TimerActivity>().firstOrNull() ?: return
+        if (timer.notificationKey != null) {
+            IslandNotificationListenerService.triggerNamedAction(timer.notificationKey, listOf("stop", "delete", "reset", "cancel"))
+        }
+        removeActivity(timer.id)
+    }
+
+    fun startStopwatch(label: String = "Stopwatch") {
+        if (!currentSettings.isActivityEnabled(ActivityType.TIMER_STOPWATCH)) return
+        pushActivity(
+            IslandActivity.StopwatchActivity(
+                label = label,
+                startedAtMs = System.currentTimeMillis(),
+                accumulatedMs = 0L,
+                isPaused = false
+            )
+        )
+    }
+
+    fun toggleStopwatchPause() {
+        val sw = _activities.value.filterIsInstance<IslandActivity.StopwatchActivity>().firstOrNull() ?: return
+        if (sw.notificationKey != null) {
+            IslandNotificationListenerService.triggerNamedAction(
+                sw.notificationKey,
+                if (sw.isPaused) listOf("resume", "start") else listOf("pause")
+            )
+        }
+        val now = System.currentTimeMillis()
+        val updated = if (sw.isPaused) {
+            sw.copy(isPaused = false, startedAtMs = now)
+        } else {
+            val elapsed = sw.accumulatedMs + (now - sw.startedAtMs).coerceAtLeast(0L)
+            sw.copy(isPaused = true, accumulatedMs = elapsed)
+        }
+        pushActivity(updated)
+    }
+
+    fun lapStopwatch() {
+        val sw = _activities.value.filterIsInstance<IslandActivity.StopwatchActivity>().firstOrNull() ?: return
+        if (sw.notificationKey != null) {
+            IslandNotificationListenerService.triggerNamedAction(sw.notificationKey, listOf("lap"))
+        }
+        val now = System.currentTimeMillis()
+        val elapsedMs = if (sw.isPaused) sw.accumulatedMs else sw.accumulatedMs + (now - sw.startedAtMs).coerceAtLeast(0L)
+        val totalSec = elapsedMs / 1000L
+        val tenths = (elapsedMs % 1000L) / 100L
+        val lapNum = sw.lapCount + 1
+        val formatted = "Lap $lapNum • %02d:%02d.%d".format(totalSec / 60, totalSec % 60, tenths)
+        pushActivity(sw.copy(lapCount = lapNum, lastLapText = formatted))
+    }
+
+    fun stopStopwatch() {
+        val sw = _activities.value.filterIsInstance<IslandActivity.StopwatchActivity>().firstOrNull() ?: return
+        if (sw.notificationKey != null) {
+            IslandNotificationListenerService.triggerNamedAction(sw.notificationKey, listOf("stop", "reset", "dismiss"))
+        }
+        removeActivity(sw.id)
+    }
+
+    fun exitNavigation() {
+        val nav = _activities.value.filterIsInstance<IslandActivity.NavigationActivity>().firstOrNull() ?: return
+        if (nav.notificationKey != null) {
+            IslandNotificationListenerService.triggerNamedAction(nav.notificationKey, listOf("exit", "stop", "end"))
+        }
+        removeActivity(nav.id)
+    }
+
     fun toggleInMemoryMediaPlayback() {
         val media = _activities.value.filterIsInstance<IslandActivity.MediaActivity>().firstOrNull()
         if (media != null && media.packageName.isNotEmpty()) {
@@ -205,6 +326,9 @@ class IslandStateStore(private val context: Context) {
             is IslandActivity.CallActivity -> settings.isActivityEnabled(ActivityType.CALL_ACTIVITY)
             is IslandActivity.MediaActivity -> settings.isActivityEnabled(ActivityType.MEDIA_PLAYER)
             is IslandActivity.RecordingActivity -> settings.isActivityEnabled(ActivityType.RECORDING_LIVE)
+            is IslandActivity.NavigationActivity -> settings.isActivityEnabled(ActivityType.MAPS_NAVIGATION)
+            is IslandActivity.TimerActivity -> settings.isActivityEnabled(ActivityType.TIMER_STOPWATCH)
+            is IslandActivity.StopwatchActivity -> settings.isActivityEnabled(ActivityType.TIMER_STOPWATCH)
             is IslandActivity.LiveTaskActivity -> settings.isActivityEnabled(ActivityType.LIVE_ACTIVITIES)
             is IslandActivity.AlarmCountdownActivity -> settings.isActivityEnabled(ActivityType.ALARM_PRE_ALERT)
             is IslandActivity.CaptureCompleteActivity -> settings.isActivityEnabled(ActivityType.SCREENSHOT_CAPTURE)

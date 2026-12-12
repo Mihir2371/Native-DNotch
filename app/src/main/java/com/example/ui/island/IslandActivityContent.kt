@@ -22,7 +22,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bluetooth
@@ -36,8 +38,10 @@ import androidx.compose.material.icons.filled.DeliveryDining
 import androidx.compose.material.icons.filled.DeveloperMode
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileCopy
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FlashlightOn
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.LocalTaxi
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
@@ -45,12 +49,17 @@ import androidx.compose.material.icons.filled.Nfc
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.RoundaboutRight
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TurnLeft
+import androidx.compose.material.icons.filled.TurnRight
+import androidx.compose.material.icons.filled.UTurnLeft
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VolumeUp
@@ -89,6 +98,7 @@ import com.example.data.SystemControlState
 import com.example.model.ActivityType
 import com.example.model.IslandActivity
 import com.example.model.LiveTaskCategory
+import com.example.model.ManeuverType
 import com.example.model.RecordingMode
 import com.example.model.ShortcutAction
 import com.example.system.SystemHardwareController
@@ -123,6 +133,9 @@ fun ExpandedActivityCard(
             is IslandActivity.CallActivity -> CallExpandedContent(activity, hardwareController)
             is IslandActivity.MediaActivity -> MediaExpandedContent(activity, hardwareController)
             is IslandActivity.RecordingActivity -> RecordingExpandedContent(activity, stateStore, hardwareController)
+            is IslandActivity.NavigationActivity -> NavigationExpandedContent(activity, stateStore, hardwareController)
+            is IslandActivity.TimerActivity -> TimerExpandedContent(activity, stateStore, hardwareController)
+            is IslandActivity.StopwatchActivity -> StopwatchExpandedContent(activity, stateStore, hardwareController)
             is IslandActivity.NotificationBannerActivity -> NotificationExpandedContent(
                 banner = activity,
                 hardwareController = hardwareController,
@@ -587,6 +600,273 @@ private fun AlarmExpandedContent(
 }
 
 @Composable
+private fun NavigationExpandedContent(
+    nav: IslandActivity.NavigationActivity,
+    stateStore: IslandStateStore,
+    hardwareController: SystemHardwareController
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(AuraEmerald.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (nav.turnIconBitmap != null) {
+                    Image(
+                        bitmap = nav.turnIconBitmap.asImageBitmap(),
+                        contentDescription = nav.instruction,
+                        modifier = Modifier.size(30.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Icon(
+                        imageVector = maneuverIcon(nav.maneuver),
+                        contentDescription = nav.instruction,
+                        tint = AuraEmerald,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
+            Column {
+                Text(
+                    text = "${nav.distanceText} • ${nav.etaText}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AuraEmerald,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = nav.instruction,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (nav.destination.isNotBlank()) {
+                    Text(
+                        text = nav.destination,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+        CircleActionPill(
+            icon = Icons.Filled.Close,
+            bg = AuraRed.copy(alpha = 0.22f),
+            iconTint = AuraRed,
+            contentDesc = "Exit navigation",
+            onClick = {
+                hardwareController.triggerHaptic(heavy = true)
+                stateStore.exitNavigation()
+            }
+        )
+    }
+}
+
+@Composable
+private fun TimerExpandedContent(
+    timer: IslandActivity.TimerActivity,
+    stateStore: IslandStateStore,
+    hardwareController: SystemHardwareController
+) {
+    var remainingMs by remember(timer.endTimeMs, timer.isPaused, timer.remainingWhenPausedMs) {
+        mutableLongStateOf(
+            if (timer.isPaused) timer.remainingWhenPausedMs
+            else (timer.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
+        )
+    }
+    LaunchedEffect(timer.endTimeMs, timer.isPaused) {
+        if (!timer.isPaused) {
+            while (true) {
+                remainingMs = (timer.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)
+                delay(250L)
+            }
+        } else {
+            remainingMs = timer.remainingWhenPausedMs
+        }
+    }
+    val progress = (remainingMs.toFloat() / timer.totalDurationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(AuraOrange.copy(alpha = 0.2f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.HourglassBottom, contentDescription = "Timer", tint = AuraOrange)
+                }
+                Column {
+                    Text(
+                        text = if (timer.isPaused) "${timer.label} • Paused" else timer.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = AuraOrange
+                    )
+                    Text(
+                        text = formatSeconds(remainingMs / 1000L),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = TextPrimary
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                CircleActionPill(
+                    icon = Icons.Filled.Add,
+                    bg = Color(0xFF252B3B),
+                    contentDesc = "Add 1 minute",
+                    onClick = {
+                        hardwareController.triggerHaptic()
+                        stateStore.addOneMinuteToTimer()
+                    }
+                )
+                CircleActionPill(
+                    icon = if (timer.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                    bg = AuraOrange,
+                    iconTint = Color.Black,
+                    contentDesc = "Pause or resume timer",
+                    onClick = {
+                        hardwareController.triggerHaptic()
+                        stateStore.toggleTimerPause()
+                    }
+                )
+                CircleActionPill(
+                    icon = Icons.Filled.Stop,
+                    bg = Color(0xFF252B3B),
+                    contentDesc = "Stop timer",
+                    onClick = {
+                        hardwareController.triggerHaptic(heavy = true)
+                        stateStore.stopTimer()
+                    }
+                )
+            }
+        }
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(RoundedCornerShape(50)),
+            color = AuraOrange,
+            trackColor = Color(0xFF232836)
+        )
+    }
+}
+
+@Composable
+private fun StopwatchExpandedContent(
+    sw: IslandActivity.StopwatchActivity,
+    stateStore: IslandStateStore,
+    hardwareController: SystemHardwareController
+) {
+    var elapsedMs by remember(sw.startedAtMs, sw.isPaused, sw.accumulatedMs) {
+        mutableLongStateOf(
+            if (sw.isPaused) sw.accumulatedMs
+            else sw.accumulatedMs + (System.currentTimeMillis() - sw.startedAtMs).coerceAtLeast(0L)
+        )
+    }
+    LaunchedEffect(sw.startedAtMs, sw.isPaused, sw.accumulatedMs) {
+        if (!sw.isPaused) {
+            while (true) {
+                elapsedMs = sw.accumulatedMs + (System.currentTimeMillis() - sw.startedAtMs).coerceAtLeast(0L)
+                delay(100L)
+            }
+        } else {
+            elapsedMs = sw.accumulatedMs
+        }
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(AuraCyan.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.Timer, contentDescription = "Stopwatch", tint = AuraCyan)
+            }
+            Column {
+                Text(
+                    text = sw.lastLapText ?: if (sw.isPaused) "Stopwatch • Paused" else "Stopwatch",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AuraCyan,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = formatMillisTenths(elapsedMs),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary
+                )
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            CircleActionPill(
+                icon = Icons.Filled.Flag,
+                bg = Color(0xFF252B3B),
+                contentDesc = "Lap stopwatch",
+                onClick = {
+                    hardwareController.triggerHaptic()
+                    stateStore.lapStopwatch()
+                }
+            )
+            CircleActionPill(
+                icon = if (sw.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                bg = AuraCyan,
+                iconTint = Color.Black,
+                contentDesc = "Pause or resume stopwatch",
+                onClick = {
+                    hardwareController.triggerHaptic()
+                    stateStore.toggleStopwatchPause()
+                }
+            )
+            CircleActionPill(
+                icon = Icons.Filled.Stop,
+                bg = Color(0xFF252B3B),
+                contentDesc = "Stop stopwatch",
+                onClick = {
+                    hardwareController.triggerHaptic(heavy = true)
+                    stateStore.stopStopwatch()
+                }
+            )
+        }
+    }
+}
+
+@Composable
 private fun CaptureExpandedContent(
     capture: IslandActivity.CaptureCompleteActivity,
     stateStore: IslandStateStore
@@ -851,6 +1131,12 @@ fun InteractiveShortcutsBar(
                 ShortcutAction.VOICE_RECORD, ShortcutAction.SCREEN_RECORD -> {
                     stateStore.activities.value.any { it is IslandActivity.RecordingActivity }
                 }
+                ShortcutAction.TIMER -> {
+                    stateStore.activities.value.any { it is IslandActivity.TimerActivity }
+                }
+                ShortcutAction.STOPWATCH -> {
+                    stateStore.activities.value.any { it is IslandActivity.StopwatchActivity }
+                }
                 ShortcutAction.CAMERA -> false
             }
             val scale by animateFloatAsState(
@@ -872,6 +1158,8 @@ fun InteractiveShortcutsBar(
                             ShortcutAction.BATTERY_SAVER -> hardwareController.toggleBatterySaver()
                             ShortcutAction.VOICE_RECORD -> stateStore.startOrUpdateRecording(RecordingMode.VOICE)
                             ShortcutAction.SCREEN_RECORD -> stateStore.startOrUpdateRecording(RecordingMode.SCREEN)
+                            ShortcutAction.TIMER -> stateStore.startTimer(5 * 60_000L, "5m Timer")
+                            ShortcutAction.STOPWATCH -> stateStore.startStopwatch("Stopwatch")
                             ShortcutAction.CAMERA -> hardwareController.openCamera()
                         }
                         onAfterAction()
@@ -942,7 +1230,18 @@ fun shortcutIcon(action: ShortcutAction): ImageVector = when (action) {
     ShortcutAction.BATTERY_SAVER -> Icons.Filled.BatterySaver
     ShortcutAction.VOICE_RECORD -> Icons.Filled.Mic
     ShortcutAction.SCREEN_RECORD -> Icons.Filled.Videocam
+    ShortcutAction.TIMER -> Icons.Filled.HourglassBottom
+    ShortcutAction.STOPWATCH -> Icons.Filled.Timer
     ShortcutAction.CAMERA -> Icons.Filled.CameraAlt
+}
+
+fun maneuverIcon(maneuver: ManeuverType): ImageVector = when (maneuver) {
+    ManeuverType.STRAIGHT -> Icons.Filled.ArrowUpward
+    ManeuverType.TURN_LEFT -> Icons.Filled.TurnLeft
+    ManeuverType.TURN_RIGHT -> Icons.Filled.TurnRight
+    ManeuverType.ROUNDABOUT -> Icons.Filled.RoundaboutRight
+    ManeuverType.U_TURN -> Icons.Filled.UTurnLeft
+    ManeuverType.ARRIVED -> Icons.Filled.Flag
 }
 
 fun liveCategoryIcon(cat: LiveTaskCategory): ImageVector = when (cat) {
@@ -974,7 +1273,16 @@ fun systemPopupIcon(type: ActivityType): ImageVector = when (type) {
 }
 
 private fun formatSeconds(sec: Long): String {
-    val m = sec / 60
+    val h = sec / 3600
+    val m = (sec % 3600) / 60
     val s = sec % 60
-    return "%02d:%02d".format(m, s)
+    return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+}
+
+private fun formatMillisTenths(ms: Long): String {
+    val totalSec = ms / 1000L
+    val m = totalSec / 60
+    val s = totalSec % 60
+    val tenths = (ms % 1000L) / 100L
+    return "%02d:%02d.%d".format(m, s, tenths)
 }

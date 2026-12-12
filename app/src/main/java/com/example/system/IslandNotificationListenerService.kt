@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.drawable.BitmapDrawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -19,6 +20,7 @@ import com.example.NotchAuraApp
 import com.example.data.IslandStateStore
 import com.example.model.IslandActivity
 import com.example.model.LiveTaskCategory
+import com.example.model.ManeuverType
 import com.example.model.RecordingMode
 import com.example.ui.theme.AuraAmber
 import com.example.ui.theme.AuraCyan
@@ -72,9 +74,18 @@ class IslandNotificationListenerService : NotificationListenerService() {
         sbn ?: return
         replyActions.remove(sbn.key)
         callActions.remove(sbn.key)
+        namedActions.remove(sbn.key)
         store?.removeActivity("live_${sbn.key}")
         store?.removeActivity("call_${sbn.key}")
         store?.removeActivity("notif_${sbn.key}")
+        val pkg = sbn.packageName.lowercase()
+        if (pkg.contains("apps.maps") || pkg.contains("waze")) {
+            store?.removeActivity("maps_nav")
+        }
+        if (pkg.contains("deskclock") || pkg.contains("clock")) {
+            store?.removeActivity("timer_live")
+            store?.removeActivity("stopwatch_live")
+        }
     }
 
     private fun setupMediaSessionTracking() {
@@ -142,6 +153,7 @@ class IslandNotificationListenerService : NotificationListenerService() {
         val extras = notif.extras ?: Bundle.EMPTY
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
         val pkg = sbn.packageName.lowercase()
 
         // 1. Calls (CallStyle or CATEGORY_CALL)
@@ -150,27 +162,21 @@ class IslandNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        // 2. Alarms (Upcoming alarm notifications from Clock apps)
-        if (notif.category == Notification.CATEGORY_ALARM || pkg.contains("deskclock") || pkg.contains("clock")) {
-            val combined = "$title $text".lowercase()
-            if (combined.contains("upcoming") || combined.contains("alarm") || combined.contains("dismiss")) {
-                val triggerAt = notif.`when`.takeIf { it > System.currentTimeMillis() }
-                    ?: (System.currentTimeMillis() + 10 * 60_000L)
-                val mins = ((triggerAt - System.currentTimeMillis()) / 60_000L).toInt().coerceIn(1, 120)
-                val fmt = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(triggerAt))
-                store?.pushActivity(
-                    IslandActivity.AlarmCountdownActivity(
-                        label = title.ifBlank { "Upcoming Alarm" },
-                        triggerTimeMs = triggerAt,
-                        minutesRemaining = mins,
-                        formattedTime = fmt
-                    )
-                )
+        // 2. Google Maps / Waze Turn-by-Turn Navigation
+        if (pkg == "com.google.android.apps.maps" || pkg == "com.waze" || notif.category == Notification.CATEGORY_NAVIGATION) {
+            if (handleNavigationNotification(sbn, notif, extras, title, text, subText)) {
                 return
             }
         }
 
-        // 3. System Screen Recording / Screenshot notifications
+        // 3. Clock Apps: Stopwatch, Timer, and Upcoming Alarms
+        if (notif.category == Notification.CATEGORY_ALARM || pkg.contains("deskclock") || pkg.contains("clock")) {
+            if (handleClockNotification(sbn, notif, extras, title, text, subText)) {
+                return
+            }
+        }
+
+        // 4. System Screen Recording / Screenshot notifications
         if (pkg == "com.android.systemui" || pkg.contains("screenrecorder") || pkg.contains("screenshot")) {
             val combined = "$title $text".lowercase()
             if (combined.contains("recording") && (combined.contains("tap to stop") || combined.contains("in progress"))) {
@@ -190,7 +196,7 @@ class IslandNotificationListenerService : NotificationListenerService() {
             }
         }
 
-        // 4. Live Activities (progress bars, downloads, uploads, installs, rides, deliveries, transfers)
+        // 5. Live Activities (progress bars, downloads, uploads, installs, rides, deliveries, transfers)
         val maxProg = extras.getInt(Notification.EXTRA_PROGRESS_MAX, 0)
         val curProg = extras.getInt(Notification.EXTRA_PROGRESS, 0)
         val indet = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
@@ -213,7 +219,7 @@ class IslandNotificationListenerService : NotificationListenerService() {
             return
         }
 
-        // 5. Notification Banner with Quick Reply actions
+        // 6. Notification Banner with Quick Reply actions
         if (!isInitialScan && (title.isNotEmpty() || text.isNotEmpty())) {
             val replyAction = findReplyAction(notif)
             if (replyAction != null) {
@@ -231,6 +237,160 @@ class IslandNotificationListenerService : NotificationListenerService() {
                 )
             )
         }
+    }
+
+    private fun handleNavigationNotification(
+        sbn: StatusBarNotification,
+        notif: Notification,
+        extras: Bundle,
+        title: String,
+        text: String,
+        subText: String
+    ): Boolean {
+        val actions = notif.actions?.toList().orEmpty()
+        val hasExitAction = actions.any {
+            val l = it.title?.toString()?.lowercase().orEmpty()
+            l.contains("exit") || l.contains("stop") || l.contains("end")
+        }
+        val isOngoing = (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0
+        if (!isOngoing && !hasExitAction && notif.category != Notification.CATEGORY_NAVIGATION) {
+            return false
+        }
+
+        if (actions.isNotEmpty()) {
+            namedActions[sbn.key] = actions
+        }
+
+        val combined = "$title $text $subText"
+        val distRegex = Regex("""\b\d+(\.\d+)?\s?(m|km|ft|mi|yd)\b""", RegexOption.IGNORE_CASE)
+        val distanceMatch = distRegex.find(title)?.value ?: distRegex.find(text)?.value ?: "Nav"
+        val instruction = title.replace(distanceMatch, "").trim(' ', '•', '-', '–').ifBlank {
+            text.ifBlank { "Following route" }
+        }
+        val eta = subText.ifBlank {
+            if (title.isNotBlank() && text.isNotBlank()) text else "Navigating"
+        }
+
+        val maneuverBmp = runCatching {
+            val drawable = notif.getLargeIcon()?.loadDrawable(this)
+            (drawable as? BitmapDrawable)?.bitmap?.let { downscaleSquare(it, 64) }
+        }.getOrNull()
+
+        store?.pushActivity(
+            IslandActivity.NavigationActivity(
+                distanceText = distanceMatch,
+                instruction = instruction,
+                etaText = eta,
+                destination = subText,
+                maneuver = classifyManeuver(combined),
+                turnIconBitmap = maneuverBmp,
+                notificationKey = sbn.key
+            )
+        )
+        return true
+    }
+
+    private fun classifyManeuver(text: String): ManeuverType {
+        val lower = text.lowercase()
+        return when {
+            lower.contains("u-turn") || lower.contains("u turn") -> ManeuverType.U_TURN
+            lower.contains("roundabout") || lower.contains("rotary") -> ManeuverType.ROUNDABOUT
+            lower.contains("arrive") || lower.contains("destination") -> ManeuverType.ARRIVED
+            lower.contains("left") -> ManeuverType.TURN_LEFT
+            lower.contains("right") -> ManeuverType.TURN_RIGHT
+            else -> ManeuverType.STRAIGHT
+        }
+    }
+
+    private fun handleClockNotification(
+        sbn: StatusBarNotification,
+        notif: Notification,
+        extras: Bundle,
+        title: String,
+        text: String,
+        subText: String
+    ): Boolean {
+        val combined = "$title $text $subText".lowercase()
+        val actions = notif.actions?.toList().orEmpty()
+        if (actions.isNotEmpty()) {
+            namedActions[sbn.key] = actions
+        }
+        val actionLabels = actions.joinToString(" ") { it.title?.toString()?.lowercase().orEmpty() }
+        val isPaused = combined.contains("paused") || actionLabels.contains("resume")
+        val isCountdown = extras.getBoolean("android.chronometerCountDown", false)
+        val usesChrono = extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) ||
+            (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0
+
+        // Stopwatch check
+        if (combined.contains("stopwatch") || actionLabels.contains("lap") ||
+            (usesChrono && !isCountdown && !combined.contains("alarm") && !combined.contains("timer"))
+        ) {
+            val baseMs = notif.`when`.takeIf { it > 0L } ?: System.currentTimeMillis()
+            val elapsed = if (isPaused) parseDurationMs(title, text) ?: 0L else 0L
+            store?.pushActivity(
+                IslandActivity.StopwatchActivity(
+                    label = title.ifBlank { "Stopwatch" },
+                    startedAtMs = if (isPaused) System.currentTimeMillis() else baseMs,
+                    accumulatedMs = elapsed,
+                    isPaused = isPaused,
+                    notificationKey = sbn.key
+                )
+            )
+            return true
+        }
+
+        // Timer check
+        if (combined.contains("timer") || isCountdown || actionLabels.contains("+1")) {
+            val now = System.currentTimeMillis()
+            val targetEnd = if (!isPaused && notif.`when` > now) notif.`when` else now + (parseDurationMs(title, text) ?: 60_000L)
+            val remMs = (targetEnd - now).coerceAtLeast(1_000L)
+            store?.pushActivity(
+                IslandActivity.TimerActivity(
+                    label = subText.ifBlank { title.ifBlank { "Timer" } },
+                    totalDurationMs = remMs,
+                    endTimeMs = targetEnd,
+                    remainingWhenPausedMs = remMs,
+                    isPaused = isPaused,
+                    notificationKey = sbn.key
+                )
+            )
+            return true
+        }
+
+        // Upcoming Alarm check
+        if (combined.contains("upcoming") || combined.contains("alarm") || combined.contains("dismiss")) {
+            val triggerAt = notif.`when`.takeIf { it > System.currentTimeMillis() }
+                ?: (System.currentTimeMillis() + 10 * 60_000L)
+            val mins = ((triggerAt - System.currentTimeMillis()) / 60_000L).toInt().coerceIn(1, 120)
+            val fmt = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(triggerAt))
+            store?.pushActivity(
+                IslandActivity.AlarmCountdownActivity(
+                    label = title.ifBlank { "Upcoming Alarm" },
+                    triggerTimeMs = triggerAt,
+                    minutesRemaining = mins,
+                    formattedTime = fmt
+                )
+            )
+            return true
+        }
+
+        return false
+    }
+
+    private fun parseDurationMs(vararg inputs: String): Long? {
+        val pattern = Regex("""(\d{1,2}):(\d{2})(?::(\d{2}))?""")
+        for (input in inputs) {
+            val match = pattern.find(input) ?: continue
+            val g1 = match.groupValues[1].toLongOrNull() ?: continue
+            val g2 = match.groupValues[2].toLongOrNull() ?: continue
+            val g3 = match.groupValues[3].toLongOrNull()
+            return if (g3 != null) {
+                (g1 * 3600L + g2 * 60L + g3) * 1000L
+            } else {
+                (g1 * 60L + g2) * 1000L
+            }
+        }
+        return null
     }
 
     private fun handleCallNotification(
@@ -331,6 +491,7 @@ class IslandNotificationListenerService : NotificationListenerService() {
 
         private val replyActions = ConcurrentHashMap<String, Notification.Action>()
         private val callActions = ConcurrentHashMap<String, CallActionBundle>()
+        private val namedActions = ConcurrentHashMap<String, List<Notification.Action>>()
 
         fun dispatchMediaPlayPause(): Boolean {
             val ctrl = instance?.activeController ?: return false
@@ -364,6 +525,18 @@ class IslandNotificationListenerService : NotificationListenerService() {
             return runCatching {
                 bundle.decline?.actionIntent?.send()
                 bundle.decline != null
+            }.getOrDefault(false)
+        }
+
+        fun triggerNamedAction(key: String?, keywords: List<String>): Boolean {
+            val actions = key?.let { namedActions[it] } ?: return false
+            val match = actions.firstOrNull { act ->
+                val title = act.title?.toString()?.lowercase().orEmpty()
+                keywords.any { kw -> title.contains(kw.lowercase()) }
+            } ?: return false
+            return runCatching {
+                match.actionIntent.send()
+                true
             }.getOrDefault(false)
         }
 

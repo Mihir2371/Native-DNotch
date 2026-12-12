@@ -33,15 +33,23 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.HourglassBottom
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -328,6 +336,39 @@ private fun CompactIslandContent(
                         .background(AuraRed)
                 )
             }
+            is IslandActivity.NavigationActivity -> {
+                if (primaryActivity.turnIconBitmap != null) {
+                    Image(
+                        bitmap = primaryActivity.turnIconBitmap.asImageBitmap(),
+                        contentDescription = "Turn direction",
+                        modifier = Modifier.size(18.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Icon(
+                        imageVector = maneuverIcon(primaryActivity.maneuver),
+                        contentDescription = primaryActivity.instruction,
+                        tint = AuraEmerald,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+            is IslandActivity.TimerActivity -> {
+                Icon(
+                    imageVector = Icons.Filled.HourglassBottom,
+                    contentDescription = "Timer",
+                    tint = AuraOrange,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            is IslandActivity.StopwatchActivity -> {
+                Icon(
+                    imageVector = Icons.Filled.Timer,
+                    contentDescription = "Stopwatch",
+                    tint = primaryActivity.accentColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
             is IslandActivity.LiveTaskActivity -> {
                 Icon(
                     imageVector = liveCategoryIcon(primaryActivity.category),
@@ -411,6 +452,19 @@ private fun CompactIslandContent(
                         maxHeight = 14.dp
                     )
                 }
+                is IslandActivity.NavigationActivity -> {
+                    Text(
+                        text = primaryActivity.distanceText,
+                        color = AuraEmerald,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+                is IslandActivity.TimerActivity -> {
+                    CompactTimerBadge(primaryActivity)
+                }
+                is IslandActivity.StopwatchActivity -> {
+                    CompactStopwatchBadge(primaryActivity)
+                }
                 is IslandActivity.LiveTaskActivity -> {
                     CircularProgressIndicator(
                         progress = { primaryActivity.progress.coerceIn(0f, 1f) },
@@ -441,6 +495,50 @@ private fun CompactIslandContent(
             }
         }
     }
+}
+
+@Composable
+private fun CompactTimerBadge(timer: IslandActivity.TimerActivity) {
+    var remSec by remember(timer.endTimeMs, timer.isPaused, timer.remainingWhenPausedMs) {
+        mutableLongStateOf(
+            (if (timer.isPaused) timer.remainingWhenPausedMs else (timer.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L)) / 1000L
+        )
+    }
+    LaunchedEffect(timer.endTimeMs, timer.isPaused) {
+        if (!timer.isPaused) {
+            while (true) {
+                remSec = (timer.endTimeMs - System.currentTimeMillis()).coerceAtLeast(0L) / 1000L
+                delay(500L)
+            }
+        }
+    }
+    Text(
+        text = "%02d:%02d".format(remSec / 60, remSec % 60),
+        color = AuraOrange,
+        style = MaterialTheme.typography.labelSmall
+    )
+}
+
+@Composable
+private fun CompactStopwatchBadge(sw: IslandActivity.StopwatchActivity) {
+    var elapsedSec by remember(sw.startedAtMs, sw.isPaused, sw.accumulatedMs) {
+        mutableLongStateOf(
+            (if (sw.isPaused) sw.accumulatedMs else sw.accumulatedMs + (System.currentTimeMillis() - sw.startedAtMs).coerceAtLeast(0L)) / 1000L
+        )
+    }
+    LaunchedEffect(sw.startedAtMs, sw.isPaused, sw.accumulatedMs) {
+        if (!sw.isPaused) {
+            while (true) {
+                elapsedSec = (sw.accumulatedMs + (System.currentTimeMillis() - sw.startedAtMs).coerceAtLeast(0L)) / 1000L
+                delay(500L)
+            }
+        }
+    }
+    Text(
+        text = "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60),
+        color = sw.accentColor,
+        style = MaterialTheme.typography.labelSmall
+    )
 }
 
 @Composable
@@ -493,6 +591,30 @@ private fun SatelliteActivityBubble(
                     imageVector = if (activity.mode == RecordingMode.SCREEN) Icons.Filled.Videocam else Icons.Filled.Mic,
                     contentDescription = "Recording",
                     tint = AuraRed,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            is IslandActivity.NavigationActivity -> {
+                Icon(
+                    imageVector = maneuverIcon(activity.maneuver),
+                    contentDescription = activity.instruction,
+                    tint = AuraEmerald,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            is IslandActivity.TimerActivity -> {
+                Icon(
+                    imageVector = Icons.Filled.HourglassBottom,
+                    contentDescription = "Timer",
+                    tint = AuraOrange,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            is IslandActivity.StopwatchActivity -> {
+                Icon(
+                    imageVector = Icons.Filled.Timer,
+                    contentDescription = "Stopwatch",
+                    tint = activity.accentColor,
                     modifier = Modifier.size(16.dp)
                 )
             }

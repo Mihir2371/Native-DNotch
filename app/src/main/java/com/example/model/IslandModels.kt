@@ -48,8 +48,10 @@ enum class ActivityType(
     MEDIA_PLAYER("Media Player", "Controls, live waveform & album art", ActivityCategory.ALARMS_MEDIA),
     PRIVACY_DOTS("iOS Privacy Dots", "Mic (orange) & Camera (green) indicators", ActivityCategory.ALARMS_MEDIA),
     LIVE_ACTIVITIES("Live Activities", "Deliveries, rides, downloads, uploads, installs, file ops", ActivityCategory.LIVE_TASKS),
+    MAPS_NAVIGATION("Google Maps Navigation", "Live turn-by-turn directions, distance & ETA", ActivityCategory.LIVE_TASKS),
     RECORDING_LIVE("Screen / Voice Recording", "Live recording timer & pause/stop controls", ActivityCategory.LIVE_TASKS),
     SCREENSHOT_CAPTURE("Screenshot & Recording Done", "Folder watcher popup for new captures", ActivityCategory.LIVE_TASKS),
+    TIMER_STOPWATCH("Timer & Stopwatch", "Live countdown timer and stopwatch with lap/pause", ActivityCategory.ALARMS_MEDIA),
     CALL_ACTIVITY("Incoming & Ongoing Calls", "Answer, decline, mute, speaker & timer", ActivityCategory.COMMS),
     NOTIFICATION_BANNER("Notification Quick Reply", "Interactive banner with inline quick reply", ActivityCategory.COMMS)
 }
@@ -62,7 +64,18 @@ enum class ShortcutAction(val label: String) {
     BATTERY_SAVER("Low Power"),
     VOICE_RECORD("Voice Rec"),
     SCREEN_RECORD("Screen Rec"),
+    TIMER("Timer"),
+    STOPWATCH("Stopwatch"),
     CAMERA("Camera")
+}
+
+enum class ManeuverType {
+    STRAIGHT,
+    TURN_LEFT,
+    TURN_RIGHT,
+    ROUNDABOUT,
+    U_TURN,
+    ARRIVED
 }
 
 enum class LiveTaskCategory(val label: String) {
@@ -125,6 +138,21 @@ sealed interface IslandActivity {
         override val accentColor: Color = Color(0xFFEF4444)
     }
 
+    data class NavigationActivity(
+        override val id: String = "maps_nav",
+        val maneuver: ManeuverType = ManeuverType.TURN_RIGHT,
+        val distanceText: String,
+        val instruction: String,
+        val etaText: String,
+        val destination: String = "",
+        val turnIconBitmap: Bitmap? = null,
+        val notificationKey: String? = null
+    ) : IslandActivity {
+        override val priority: Int = 88
+        override val badgeTitle: String = "$distanceText • $instruction"
+        override val accentColor: Color = Color(0xFF34D399)
+    }
+
     data class NotificationBannerActivity(
         override val id: String,
         val appName: String,
@@ -137,6 +165,35 @@ sealed interface IslandActivity {
     ) : IslandActivity {
         override val priority: Int = 85
         override val badgeTitle: String = sender
+    }
+
+    data class TimerActivity(
+        override val id: String = "timer_live",
+        val label: String = "Timer",
+        val totalDurationMs: Long,
+        val endTimeMs: Long,
+        val remainingWhenPausedMs: Long = totalDurationMs,
+        val isPaused: Boolean = false,
+        val notificationKey: String? = null
+    ) : IslandActivity {
+        override val priority: Int = 82
+        override val badgeTitle: String = label
+        override val accentColor: Color = Color(0xFFFB923C)
+    }
+
+    data class StopwatchActivity(
+        override val id: String = "stopwatch_live",
+        val label: String = "Stopwatch",
+        val startedAtMs: Long = System.currentTimeMillis(),
+        val accumulatedMs: Long = 0L,
+        val isPaused: Boolean = false,
+        val lapCount: Int = 0,
+        val lastLapText: String? = null,
+        val notificationKey: String? = null
+    ) : IslandActivity {
+        override val priority: Int = 81
+        override val badgeTitle: String = label
+        override val accentColor: Color = Color(0xFF38BDF8)
     }
 
     data class AlarmCountdownActivity(
