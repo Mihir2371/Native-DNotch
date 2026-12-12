@@ -31,12 +31,11 @@ import com.example.data.SettingsRepository
 import com.example.model.ActivityType
 import com.example.model.IslandActivity
 import com.example.model.IslandSettings
-import com.example.ui.theme.AuraAmber
-import com.example.ui.theme.AuraCoral
-import com.example.ui.theme.AuraCyan
-import com.example.ui.theme.AuraEmerald
-import com.example.ui.theme.AuraRed
-import com.example.ui.theme.AuraViolet
+import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosGreen
+import com.example.ui.theme.IosOrange
+import com.example.ui.theme.IosRed
+import com.example.ui.theme.IosYellow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -94,10 +93,10 @@ class SystemMonitors(
                     IslandActivity.SystemPopupActivity(
                         id = "popup_flashlight",
                         activityType = ActivityType.FLASHLIGHT,
-                        title = if (enabled) "Flashlight On" else "Flashlight Off",
-                        subtitle = if (enabled) "Rear LED torch active" else "Torch turned off",
+                        title = "Flashlight",
+                        subtitle = if (enabled) "On" else "Off",
                         isPositive = enabled,
-                        accentColor = if (enabled) AuraAmber else AuraCyan
+                        accentColor = IosBlue
                     )
                 )
             }
@@ -130,29 +129,31 @@ class SystemMonitors(
                 Intent.ACTION_POWER_CONNECTED -> {
                     stateStore.updateSystemState { it.copy(isCharging = true) }
                     lowBatteryAlertedForCurrentDrop = false
+                    val pct = stateStore.systemState.value.batteryLevel
                     stateStore.pushActivity(
                         IslandActivity.SystemPopupActivity(
                             id = "popup_charging",
                             activityType = ActivityType.CHARGING_STATE,
-                            title = "Charging Connected",
-                            subtitle = "${stateStore.systemState.value.batteryLevel}% • Fast Charging",
+                            title = "Charging",
+                            subtitle = "$pct% Charged",
                             isPositive = true,
-                            batteryPercent = stateStore.systemState.value.batteryLevel,
-                            accentColor = AuraEmerald
+                            batteryPercent = pct,
+                            accentColor = IosGreen
                         )
                     )
                 }
                 Intent.ACTION_POWER_DISCONNECTED -> {
                     stateStore.updateSystemState { it.copy(isCharging = false) }
+                    val pct = stateStore.systemState.value.batteryLevel
                     stateStore.pushActivity(
                         IslandActivity.SystemPopupActivity(
                             id = "popup_charging",
                             activityType = ActivityType.CHARGING_STATE,
-                            title = "Charger Unplugged",
-                            subtitle = "${stateStore.systemState.value.batteryLevel}% Remaining",
+                            title = "Not Charging",
+                            subtitle = "$pct% Remaining",
                             isPositive = false,
-                            batteryPercent = stateStore.systemState.value.batteryLevel,
-                            accentColor = AuraAmber
+                            batteryPercent = pct,
+                            accentColor = IosOrange
                         )
                     )
                 }
@@ -165,10 +166,10 @@ class SystemMonitors(
                         IslandActivity.SystemPopupActivity(
                             id = "popup_battery_saver",
                             activityType = ActivityType.BATTERY_SAVER,
-                            title = if (saver) "Battery Saver On" else "Battery Saver Off",
-                            subtitle = if (saver) "Background efficiency enabled" else "Full performance restored",
+                            title = "Low Power Mode",
+                            subtitle = if (saver) "On" else "Off",
                             isPositive = saver,
-                            accentColor = if (saver) AuraAmber else AuraEmerald
+                            accentColor = if (saver) IosYellow else IosGreen
                         )
                     )
                 }
@@ -181,10 +182,10 @@ class SystemMonitors(
                             IslandActivity.SystemPopupActivity(
                                 id = "popup_bt",
                                 activityType = ActivityType.BLUETOOTH_STATUS,
-                                title = if (isOn) "Bluetooth On" else "Bluetooth Off",
-                                subtitle = if (isOn) "Ready to pair audio & wearables" else "Wireless radio disabled",
+                                title = "Bluetooth",
+                                subtitle = if (isOn) "On" else "Off",
                                 isPositive = isOn,
-                                accentColor = AuraCyan
+                                accentColor = IosBlue
                             )
                         )
                     }
@@ -201,10 +202,10 @@ class SystemMonitors(
                             IslandActivity.SystemPopupActivity(
                                 id = "popup_nfc",
                                 activityType = ActivityType.NFC_STATUS,
-                                title = if (isOn) "NFC Enabled" else "NFC Off",
-                                subtitle = if (isOn) "Contactless & tap-to-pay ready" else "NFC antenna disabled",
+                                title = "NFC",
+                                subtitle = if (isOn) "Ready to Scan" else "Off",
                                 isPositive = isOn,
-                                accentColor = AuraViolet
+                                accentColor = IosBlue
                             )
                         )
                     }
@@ -226,10 +227,10 @@ class SystemMonitors(
                     IslandActivity.SystemPopupActivity(
                         id = "popup_rotation",
                         activityType = ActivityType.ROTATION_LOCK,
-                        title = if (locked) "Rotation Locked" else "Rotation Unlocked",
-                        subtitle = if (locked) "Portrait orientation fixed" else "Auto-rotate active",
+                        title = "Portrait Orientation Lock",
+                        subtitle = if (locked) "On" else "Off",
                         isPositive = locked,
-                        accentColor = AuraCyan
+                        accentColor = IosRed
                     )
                 )
             }
@@ -249,19 +250,19 @@ class SystemMonitors(
             if (usbAdb != prev.adbEnabled || wifiAdb != prev.wirelessAdbEnabled) {
                 stateStore.updateSystemState { it.copy(adbEnabled = usbAdb, wirelessAdbEnabled = wifiAdb) }
                 val modeText = when {
-                    usbAdb && wifiAdb -> "USB & Wireless Debugging On"
-                    wifiAdb -> "Wireless Debugging On"
-                    usbAdb -> "USB Debugging On"
-                    else -> "Debugging Disabled"
+                    usbAdb && wifiAdb -> "USB & Wireless Debugging"
+                    wifiAdb -> "Wireless Debugging"
+                    usbAdb -> "USB Debugging"
+                    else -> "Debugging"
                 }
                 stateStore.pushActivity(
                     IslandActivity.SystemPopupActivity(
                         id = "popup_adb",
                         activityType = ActivityType.DEBUGGING_STATUS,
                         title = modeText,
-                        subtitle = if (usbAdb || wifiAdb) "Developer ADB bridge active" else "ADB bridge closed",
+                        subtitle = if (usbAdb || wifiAdb) "On" else "Off",
                         isPositive = usbAdb || wifiAdb,
-                        accentColor = if (usbAdb || wifiAdb) AuraAmber else AuraCyan
+                        accentColor = if (usbAdb || wifiAdb) IosOrange else IosBlue
                     )
                 )
             }
@@ -385,10 +386,10 @@ class SystemMonitors(
                 IslandActivity.SystemPopupActivity(
                     id = "popup_wifi",
                     activityType = ActivityType.WIFI_STATUS,
-                    title = if (wifi) "Wi-Fi Connected" else "Wi-Fi Disconnected",
-                    subtitle = if (wifi) ssid else "Switched to offline or cellular",
+                    title = "Wi-Fi",
+                    subtitle = if (wifi) ssid else "Not Connected",
                     isPositive = wifi,
-                    accentColor = if (wifi) AuraCyan else AuraAmber
+                    accentColor = IosBlue
                 )
             )
         }
@@ -399,10 +400,10 @@ class SystemMonitors(
                 IslandActivity.SystemPopupActivity(
                     id = "popup_vpn",
                     activityType = ActivityType.VPN_STATUS,
-                    title = if (vpn) "VPN Connected" else "VPN Disconnected",
-                    subtitle = if (vpn) "Encrypted tunnel active" else "Tunnel closed",
+                    title = "VPN",
+                    subtitle = if (vpn) "Connected" else "Disconnected",
                     isPositive = vpn,
-                    accentColor = if (vpn) AuraEmerald else AuraCoral
+                    accentColor = if (vpn) IosGreen else IosOrange
                 )
             )
         }
@@ -413,8 +414,8 @@ class SystemMonitors(
         return runCatching {
             val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
             val raw = wm?.connectionInfo?.ssid?.replace("\"", "")
-            if (raw.isNullOrBlank() || raw == "<unknown ssid>") "Wi-Fi Network" else raw
-        }.getOrDefault("Wi-Fi Network")
+            if (raw.isNullOrBlank() || raw == "<unknown ssid>") "Connected" else raw
+        }.getOrDefault("Connected")
     }
 
     private fun handleBatteryChanged(intent: Intent) {
@@ -435,11 +436,11 @@ class SystemMonitors(
                 IslandActivity.SystemPopupActivity(
                     id = "popup_low_battery",
                     activityType = ActivityType.LOW_BATTERY,
-                    title = "Low Battery • $pct%",
-                    subtitle = "Below ${currentSettings.lowBatteryThreshold}% threshold",
+                    title = "Low Battery",
+                    subtitle = "$pct% of battery remaining",
                     isPositive = false,
                     batteryPercent = pct,
-                    accentColor = if (pct <= 10) AuraRed else AuraAmber
+                    accentColor = IosRed
                 )
             )
         }
@@ -501,7 +502,7 @@ class SystemMonitors(
             val fmt = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(triggerMs))
             stateStore.pushActivity(
                 IslandActivity.AlarmCountdownActivity(
-                    label = "Upcoming Alarm",
+                    label = "Alarm",
                     triggerTimeMs = triggerMs,
                     minutesRemaining = mins,
                     formattedTime = fmt

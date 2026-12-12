@@ -221,8 +221,8 @@ class ScreenshotFolderWatcher(
                     IslandActivity.CaptureCompleteActivity(
                         id = "capture_saf_$now",
                         isVideo = isVideo,
-                        fileName = newestName!!,
-                        folderName = "Screenshots Folder",
+                        fileName = newestName,
+                        folderName = "Photos",
                         thumbnail = thumb,
                         uriString = docUri.toString()
                     )

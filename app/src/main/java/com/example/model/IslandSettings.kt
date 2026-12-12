@@ -13,15 +13,7 @@ data class IslandSettings(
     val alarmLeadMinutes: Int = 30,
     val lowBatteryThreshold: Int = 15,
     val screenshotFolderUri: String? = null,
-    val enabledActivities: Map<ActivityType, Boolean> = ActivityType.entries.associateWith { true },
-    val enabledShortcuts: List<ShortcutAction> = listOf(
-        ShortcutAction.FLASHLIGHT,
-        ShortcutAction.WIFI,
-        ShortcutAction.BLUETOOTH,
-        ShortcutAction.ROTATION_LOCK,
-        ShortcutAction.VOICE_RECORD,
-        ShortcutAction.BATTERY_SAVER
-    )
+    val enabledActivities: Map<ActivityType, Boolean> = ActivityType.entries.associateWith { true }
 ) {
     fun isActivityEnabled(type: ActivityType): Boolean = enabledActivities[type] ?: true
 }

@@ -12,15 +12,15 @@ import com.example.model.IslandSettings
 import com.example.model.IslandStyleMode
 import com.example.model.LiveTaskCategory
 import com.example.model.RecordingMode
-import com.example.model.ShortcutAction
 import com.example.model.SplitBubbleMode
 import com.example.service.IslandAccessibilityService
-import com.example.ui.theme.AuraAmber
-import com.example.ui.theme.AuraCoral
-import com.example.ui.theme.AuraCyan
-import com.example.ui.theme.AuraEmerald
-import com.example.ui.theme.AuraRed
-import com.example.ui.theme.AuraViolet
+import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosGreen
+import com.example.ui.theme.IosOrange
+import com.example.ui.theme.IosPink
+import com.example.ui.theme.IosPurple
+import com.example.ui.theme.IosRed
+import com.example.ui.theme.IosYellow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -123,17 +123,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { settingsRepository.setAllActivitiesEnabled(enabled) }
     }
 
-    fun toggleShortcut(action: ShortcutAction) {
-        viewModelScope.launch { settingsRepository.toggleShortcut(action) }
-    }
-
     // --- Interactive Live Triggers for Testing & Instant Preview ---
 
     fun triggerIncomingCall() {
         stateStore.pushActivity(
             IslandActivity.CallActivity(
                 callerName = "Maya Lin",
-                subtitle = "Mobile • Incoming Call",
+                subtitle = "mobile",
                 isIncoming = true
             )
         )
@@ -166,16 +162,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun triggerLiveTask(category: LiveTaskCategory) {
         val (title, sub, prog, eta, color) = when (category) {
-            LiveTaskCategory.DELIVERY -> listOf("Order Arriving", "Courier 0.4 mi away", 0.78f, "4 min", AuraAmber)
-            LiveTaskCategory.RIDE -> listOf("Driver En Route", "Silver Sedan • 4X9K", 0.65f, "3 min", AuraAmber)
-            LiveTaskCategory.DOWNLOAD -> listOf("Downloading Update", "System_Patch_v4.zip", 0.56f, "56%", AuraCyan)
-            LiveTaskCategory.UPLOAD -> listOf("Uploading Backup", "18 / 24 photos synced", 0.75f, "75%", AuraEmerald)
-            LiveTaskCategory.INSTALL -> listOf("Installing App", "Verifying package...", 0.84f, "84%", AuraCyan)
-            LiveTaskCategory.COPY -> listOf("Copying 142 Files", "DCIM -> Archive", 0.62f, "62%", AuraViolet)
-            LiveTaskCategory.DELETE -> listOf("Deleting Cache", "Cleaning 480 MB", 0.48f, "48%", AuraCoral)
-            LiveTaskCategory.MOVE -> listOf("Moving Videos", "Internal -> SD Card", 0.70f, "70%", AuraViolet)
-            LiveTaskCategory.QUICK_SHARE -> listOf("Quick Share", "Sending to Pixel Tablet", 0.88f, "88%", AuraEmerald)
-            LiveTaskCategory.TRANSFER -> listOf("USB Transfer", "1.4 GB / 2.0 GB", 0.70f, "70%", AuraEmerald)
+            LiveTaskCategory.DELIVERY -> listOf("Arriving in 4 min", "Courier is nearby", 0.78f, "4 min", IosOrange)
+            LiveTaskCategory.RIDE -> listOf("Pickup in 3 min", "Silver Sedan • 4X9K", 0.65f, "3 min", IosBlue)
+            LiveTaskCategory.DOWNLOAD -> listOf("Downloading", "System_Patch_v4.zip", 0.56f, "56%", IosBlue)
+            LiveTaskCategory.UPLOAD -> listOf("Uploading to iCloud", "18 of 24 items", 0.75f, "75%", IosBlue)
+            LiveTaskCategory.INSTALL -> listOf("Installing", "Verifying app...", 0.84f, "84%", IosBlue)
+            LiveTaskCategory.COPY -> listOf("Copying 142 Items", "DCIM to Archive", 0.62f, "62%", IosPurple)
+            LiveTaskCategory.DELETE -> listOf("Deleting Items", "480 MB", 0.48f, "48%", IosRed)
+            LiveTaskCategory.MOVE -> listOf("Moving Videos", "Internal to SD Card", 0.70f, "70%", IosPurple)
+            LiveTaskCategory.QUICK_SHARE -> listOf("AirDrop", "Sending to Tablet", 0.88f, "88%", IosBlue)
+            LiveTaskCategory.TRANSFER -> listOf("Transferring", "1.4 GB of 2.0 GB", 0.70f, "70%", IosGreen)
         }
         stateStore.pushActivity(
             IslandActivity.LiveTaskActivity(
@@ -200,7 +196,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 id = "capture_demo_${System.currentTimeMillis()}",
                 isVideo = isVideo,
                 fileName = if (isVideo) "Screen_20261212.mp4" else "Screenshot_20261212.png",
-                folderName = if (isVideo) "Movies/Screen recordings" else "Pictures/Screenshots"
+                folderName = "Photos"
             )
         )
     }
@@ -209,10 +205,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val mins = settings.value.alarmLeadMinutes
         stateStore.pushActivity(
             IslandActivity.AlarmCountdownActivity(
-                label = "Morning Alarm",
+                label = "Alarm",
                 triggerTimeMs = System.currentTimeMillis() + mins * 60_000L,
                 minutesRemaining = mins,
-                formattedTime = "07:00 AM"
+                formattedTime = "7:00 AM"
             )
         )
     }
@@ -231,45 +227,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val popup = when (type) {
             ActivityType.WIFI_STATUS -> IslandActivity.SystemPopupActivity(
                 id = "popup_wifi", activityType = type,
-                title = "Wi-Fi Connected", subtitle = "AuraFiber_5G", isPositive = true, accentColor = AuraCyan
+                title = "Wi-Fi", subtitle = "AuraFiber_5G", isPositive = true, accentColor = IosBlue
             )
             ActivityType.VPN_STATUS -> IslandActivity.SystemPopupActivity(
                 id = "popup_vpn", activityType = type,
-                title = "VPN Connected", subtitle = "WireGuard Tunnel Active", isPositive = true, accentColor = AuraEmerald
+                title = "VPN", subtitle = "Connected", isPositive = true, accentColor = IosGreen
             )
             ActivityType.BLUETOOTH_STATUS -> IslandActivity.SystemPopupActivity(
                 id = "popup_bt", activityType = type,
-                title = "Bluetooth On", subtitle = "Discoverable & ready", isPositive = true, accentColor = AuraCyan
+                title = "Bluetooth", subtitle = "On", isPositive = true, accentColor = IosBlue
             )
             ActivityType.NFC_STATUS -> IslandActivity.SystemPopupActivity(
                 id = "popup_nfc", activityType = type,
-                title = "NFC Enabled", subtitle = "Tap-to-pay ready", isPositive = true, accentColor = AuraViolet
+                title = "NFC", subtitle = "Ready to Scan", isPositive = true, accentColor = IosBlue
             )
             ActivityType.FLASHLIGHT -> IslandActivity.SystemPopupActivity(
                 id = "popup_flashlight", activityType = type,
-                title = "Flashlight On", subtitle = "Rear LED active", isPositive = true, accentColor = AuraAmber
+                title = "Flashlight", subtitle = "On", isPositive = true, accentColor = IosBlue
             )
             ActivityType.ROTATION_LOCK -> IslandActivity.SystemPopupActivity(
                 id = "popup_rotation", activityType = type,
-                title = "Rotation Locked", subtitle = "Portrait locked", isPositive = true, accentColor = AuraCyan
+                title = "Portrait Orientation Lock", subtitle = "On", isPositive = true, accentColor = IosRed
             )
             ActivityType.DEBUGGING_STATUS -> IslandActivity.SystemPopupActivity(
                 id = "popup_adb", activityType = type,
-                title = "Wireless Debugging On", subtitle = "ADB port 5555 active", isPositive = true, accentColor = AuraAmber
+                title = "Wireless Debugging", subtitle = "On", isPositive = true, accentColor = IosOrange
             )
             ActivityType.CHARGING_STATE -> IslandActivity.SystemPopupActivity(
                 id = "popup_charging", activityType = type,
-                title = "Charging Connected", subtitle = "84% • Rapid Charge", isPositive = true, batteryPercent = 84, accentColor = AuraEmerald
+                title = "Charging", subtitle = "84% Charged", isPositive = true, batteryPercent = 84, accentColor = IosGreen
             )
             ActivityType.BATTERY_SAVER -> IslandActivity.SystemPopupActivity(
                 id = "popup_battery_saver", activityType = type,
-                title = "Battery Saver On", subtitle = "Efficiency mode enabled", isPositive = true, accentColor = AuraAmber
+                title = "Low Power Mode", subtitle = "On", isPositive = true, accentColor = IosYellow
             )
             else -> IslandActivity.SystemPopupActivity(
                 id = "popup_low_battery", activityType = ActivityType.LOW_BATTERY,
-                title = "Low Battery • ${settings.value.lowBatteryThreshold}%",
-                subtitle = "Reached ${settings.value.lowBatteryThreshold}% alert threshold",
-                isPositive = false, batteryPercent = settings.value.lowBatteryThreshold, accentColor = AuraRed
+                title = "Low Battery",
+                subtitle = "${settings.value.lowBatteryThreshold}% of battery remaining",
+                isPositive = false, batteryPercent = settings.value.lowBatteryThreshold, accentColor = IosRed
             )
         }
         stateStore.pushActivity(popup)
@@ -284,7 +280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             IslandActivity.NavigationActivity(
                 maneuver = com.example.model.ManeuverType.TURN_RIGHT,
                 distanceText = "250 m",
-                instruction = "Turn right onto Market St",
+                instruction = "Market St",
                 etaText = "12 min • 4.2 km",
                 destination = "Downtown Station"
             )
@@ -292,7 +288,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun triggerTimer(minutes: Int = 5) {
-        stateStore.startTimer(durationMs = minutes * 60_000L, label = "${minutes}m Timer")
+        stateStore.startTimer(durationMs = minutes * 60_000L, label = "Timer")
     }
 
     fun triggerStopwatch() {

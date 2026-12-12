@@ -21,9 +21,9 @@ import com.example.data.IslandActionDelegate
 import com.example.data.IslandStateStore
 import com.example.model.ActivityType
 import com.example.model.IslandActivity
-import com.example.ui.theme.AuraAmber
-import com.example.ui.theme.AuraCyan
-import com.example.ui.theme.AuraEmerald
+import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosGreen
+import com.example.ui.theme.IosRed
 
 class SystemHardwareController(
     private val context: Context,
@@ -89,10 +89,10 @@ class SystemHardwareController(
                 IslandActivity.SystemPopupActivity(
                     id = "popup_flashlight",
                     activityType = ActivityType.FLASHLIGHT,
-                    title = if (next) "Flashlight On" else "Flashlight Off",
-                    subtitle = if (next) "Torch active" else "Torch turned off",
+                    title = "Flashlight",
+                    subtitle = if (next) "On" else "Off",
                     isPositive = next,
-                    accentColor = if (next) AuraAmber else AuraCyan
+                    accentColor = IosBlue
                 )
             )
         }
@@ -152,10 +152,10 @@ class SystemHardwareController(
                 IslandActivity.SystemPopupActivity(
                     id = "popup_rotation",
                     activityType = ActivityType.ROTATION_LOCK,
-                    title = if (locked) "Rotation Locked" else "Auto-Rotate On",
-                    subtitle = if (locked) "Portrait orientation fixed" else "Screen follows orientation",
+                    title = "Portrait Orientation Lock",
+                    subtitle = if (locked) "On" else "Off",
                     isPositive = locked,
-                    accentColor = AuraCyan
+                    accentColor = IosRed
                 )
             )
         } else {
@@ -219,7 +219,7 @@ class SystemHardwareController(
             stateStore.pushActivity(
                 activeCall.copy(
                     isIncoming = false,
-                    subtitle = "Connected • HD Voice",
+                    subtitle = "mobile",
                     startedAtMs = System.currentTimeMillis()
                 )
             )
@@ -282,10 +282,10 @@ class SystemHardwareController(
                     IslandActivity.SystemPopupActivity(
                         id = "reply_sent_${System.currentTimeMillis()}",
                         activityType = ActivityType.NOTIFICATION_BANNER,
-                        title = "Reply Sent",
-                        subtitle = "To ${banner.sender}: \"$replyText\"",
+                        title = "Sent",
+                        subtitle = "To ${banner.sender}",
                         isPositive = true,
-                        accentColor = AuraEmerald
+                        accentColor = IosGreen
                     )
                 )
             }

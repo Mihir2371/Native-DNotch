@@ -42,31 +42,18 @@ enum class ActivityType(
     ROTATION_LOCK("Rotation Lock", "Show orientation lock on/off popup", ActivityCategory.CONNECTIVITY),
     DEBUGGING_STATUS("USB & Wireless Debugging", "Alert when ADB or Wireless ADB toggles", ActivityCategory.CONNECTIVITY),
     CHARGING_STATE("Charging Connected", "Animated charging & disconnect capsule", ActivityCategory.POWER),
-    BATTERY_SAVER("Battery Saver Mode", "Alert when Battery Saver turns on or off", ActivityCategory.POWER),
+    BATTERY_SAVER("Low Power Mode", "Alert when Low Power Mode turns on or off", ActivityCategory.POWER),
     LOW_BATTERY("Low Battery Threshold", "Alert below custom 5%–20% battery level", ActivityCategory.POWER),
     ALARM_PRE_ALERT("Alarm About to Ring", "Pre-ring countdown (1 min – 2 hr before)", ActivityCategory.ALARMS_MEDIA),
-    MEDIA_PLAYER("Media Player", "Controls, live waveform & album art", ActivityCategory.ALARMS_MEDIA),
+    MEDIA_PLAYER("Now Playing", "Media controls, live waveform & album art", ActivityCategory.ALARMS_MEDIA),
     PRIVACY_DOTS("iOS Privacy Dots", "Mic (orange) & Camera (green) indicators", ActivityCategory.ALARMS_MEDIA),
     LIVE_ACTIVITIES("Live Activities", "Deliveries, rides, downloads, uploads, installs, file ops", ActivityCategory.LIVE_TASKS),
-    MAPS_NAVIGATION("Google Maps Navigation", "Live turn-by-turn directions, distance & ETA", ActivityCategory.LIVE_TASKS),
+    MAPS_NAVIGATION("Maps Navigation", "Live turn-by-turn directions, distance & ETA", ActivityCategory.LIVE_TASKS),
     RECORDING_LIVE("Screen / Voice Recording", "Live recording timer & pause/stop controls", ActivityCategory.LIVE_TASKS),
     SCREENSHOT_CAPTURE("Screenshot & Recording Done", "Folder watcher popup for new captures", ActivityCategory.LIVE_TASKS),
     TIMER_STOPWATCH("Timer & Stopwatch", "Live countdown timer and stopwatch with lap/pause", ActivityCategory.ALARMS_MEDIA),
     CALL_ACTIVITY("Incoming & Ongoing Calls", "Answer, decline, mute, speaker & timer", ActivityCategory.COMMS),
     NOTIFICATION_BANNER("Notification Quick Reply", "Interactive banner with inline quick reply", ActivityCategory.COMMS)
-}
-
-enum class ShortcutAction(val label: String) {
-    FLASHLIGHT("Flashlight"),
-    WIFI("Wi-Fi"),
-    BLUETOOTH("Bluetooth"),
-    ROTATION_LOCK("Rotation"),
-    BATTERY_SAVER("Low Power"),
-    VOICE_RECORD("Voice Rec"),
-    SCREEN_RECORD("Screen Rec"),
-    TIMER("Timer"),
-    STOPWATCH("Stopwatch"),
-    CAMERA("Camera")
 }
 
 enum class ManeuverType {
@@ -93,7 +80,7 @@ enum class LiveTaskCategory(val label: String) {
 
 enum class RecordingMode(val label: String) {
     VOICE("Voice Memo"),
-    SCREEN("Screen Rec")
+    SCREEN("Screen Recording")
 }
 
 data class PrivacyStatus(
@@ -122,7 +109,7 @@ sealed interface IslandActivity {
     ) : IslandActivity {
         override val priority: Int = 100
         override val badgeTitle: String = callerName
-        override val accentColor: Color = if (isIncoming) Color(0xFF34D399) else Color(0xFF22C55E)
+        override val accentColor: Color = Color(0xFF30D158)
     }
 
     data class RecordingActivity(
@@ -135,7 +122,7 @@ sealed interface IslandActivity {
     ) : IslandActivity {
         override val priority: Int = 90
         override val badgeTitle: String = mode.label
-        override val accentColor: Color = Color(0xFFEF4444)
+        override val accentColor: Color = Color(0xFFFF453A)
     }
 
     data class NavigationActivity(
@@ -149,8 +136,8 @@ sealed interface IslandActivity {
         val notificationKey: String? = null
     ) : IslandActivity {
         override val priority: Int = 88
-        override val badgeTitle: String = "$distanceText • $instruction"
-        override val accentColor: Color = Color(0xFF34D399)
+        override val badgeTitle: String = instruction
+        override val accentColor: Color = Color(0xFF30D158)
     }
 
     data class NotificationBannerActivity(
@@ -161,7 +148,7 @@ sealed interface IslandActivity {
         val canQuickReply: Boolean = true,
         val notificationKey: String? = null,
         val expiresAtMs: Long = System.currentTimeMillis() + 12_000L,
-        override val accentColor: Color = Color(0xFF38BDF8)
+        override val accentColor: Color = Color(0xFF0A84FF)
     ) : IslandActivity {
         override val priority: Int = 85
         override val badgeTitle: String = sender
@@ -178,7 +165,7 @@ sealed interface IslandActivity {
     ) : IslandActivity {
         override val priority: Int = 82
         override val badgeTitle: String = label
-        override val accentColor: Color = Color(0xFFFB923C)
+        override val accentColor: Color = Color(0xFFFF9F0A)
     }
 
     data class StopwatchActivity(
@@ -193,7 +180,7 @@ sealed interface IslandActivity {
     ) : IslandActivity {
         override val priority: Int = 81
         override val badgeTitle: String = label
-        override val accentColor: Color = Color(0xFF38BDF8)
+        override val accentColor: Color = Color(0xFFFF9F0A)
     }
 
     data class AlarmCountdownActivity(
@@ -204,8 +191,8 @@ sealed interface IslandActivity {
         val formattedTime: String
     ) : IslandActivity {
         override val priority: Int = 80
-        override val badgeTitle: String = "Alarm ${minutesRemaining}m"
-        override val accentColor: Color = Color(0xFFFB923C)
+        override val badgeTitle: String = "Alarm"
+        override val accentColor: Color = Color(0xFFFF9F0A)
     }
 
     data class CaptureCompleteActivity(
@@ -218,8 +205,8 @@ sealed interface IslandActivity {
         val expiresAtMs: Long = System.currentTimeMillis() + 6_500L
     ) : IslandActivity {
         override val priority: Int = 78
-        override val badgeTitle: String = if (isVideo) "Recorded" else "Screenshot"
-        override val accentColor: Color = Color(0xFFA78BFA)
+        override val badgeTitle: String = if (isVideo) "Screen Recording" else "Screenshot"
+        override val accentColor: Color = Color(0xFF30D158)
     }
 
     data class SystemPopupActivity(
@@ -230,7 +217,7 @@ sealed interface IslandActivity {
         val isPositive: Boolean = true,
         val batteryPercent: Int? = null,
         val expiresAtMs: Long = System.currentTimeMillis() + 4_500L,
-        override val accentColor: Color = Color(0xFF38BDF8)
+        override val accentColor: Color = Color(0xFF0A84FF)
     ) : IslandActivity {
         override val priority: Int = 75
         override val badgeTitle: String = title
@@ -245,7 +232,7 @@ sealed interface IslandActivity {
     ) : IslandActivity {
         override val priority: Int = 72
         override val badgeTitle: String = deviceName
-        override val accentColor: Color = Color(0xFF60A5FA)
+        override val accentColor: Color = Color(0xFF30D158)
     }
 
     data class LiveTaskActivity(
@@ -257,7 +244,7 @@ sealed interface IslandActivity {
         val isIndeterminate: Boolean = false,
         val etaText: String = "",
         val packageName: String = "",
-        override val accentColor: Color = Color(0xFF34D399)
+        override val accentColor: Color = Color(0xFF30D158)
     ) : IslandActivity {
         override val priority: Int = 60
         override val badgeTitle: String = title
@@ -271,7 +258,7 @@ sealed interface IslandActivity {
         val progress: Float = 0.35f,
         val artwork: Bitmap? = null,
         val packageName: String = "",
-        override val accentColor: Color = Color(0xFF38BDF8)
+        override val accentColor: Color = Color(0xFFFF375F)
     ) : IslandActivity {
         override val priority: Int = 50
         override val badgeTitle: String = title

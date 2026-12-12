@@ -1,11 +1,7 @@
 package com.example.ui.island
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,16 +18,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.DeliveryDining
@@ -50,7 +46,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RoundaboutRight
-import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.ScreenLockPortrait
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
@@ -62,10 +58,9 @@ import androidx.compose.material.icons.filled.TurnRight
 import androidx.compose.material.icons.filled.UTurnLeft
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.VpnKey
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -80,35 +75,37 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.IslandStateStore
-import com.example.data.SystemControlState
 import com.example.model.ActivityType
 import com.example.model.IslandActivity
 import com.example.model.LiveTaskCategory
 import com.example.model.ManeuverType
 import com.example.model.RecordingMode
-import com.example.model.ShortcutAction
 import com.example.system.SystemHardwareController
-import com.example.ui.theme.AuraAmber
-import com.example.ui.theme.AuraCoral
-import com.example.ui.theme.AuraCyan
-import com.example.ui.theme.AuraEmerald
-import com.example.ui.theme.AuraOrange
-import com.example.ui.theme.AuraRed
-import com.example.ui.theme.AuraViolet
+import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosFieldBg
+import com.example.ui.theme.IosGray
+import com.example.ui.theme.IosGreen
+import com.example.ui.theme.IosOrange
+import com.example.ui.theme.IosPillSurface
+import com.example.ui.theme.IosPink
+import com.example.ui.theme.IosRed
+import com.example.ui.theme.IosRedSolid
+import com.example.ui.theme.IosYellow
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.delay
@@ -116,17 +113,16 @@ import kotlinx.coroutines.delay
 @Composable
 fun ExpandedActivityCard(
     activity: IslandActivity?,
-    shortcuts: List<ShortcutAction>,
-    systemState: SystemControlState,
     stateStore: IslandStateStore,
     hardwareController: SystemHardwareController,
     onCollapse: () -> Unit,
     onRequestTextInputFocus: (Boolean) -> Unit
 ) {
+    if (activity == null) return
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         when (activity) {
@@ -142,38 +138,11 @@ fun ExpandedActivityCard(
                 onRequestTextInputFocus = onRequestTextInputFocus
             )
             is IslandActivity.AlarmCountdownActivity -> AlarmExpandedContent(activity, stateStore, hardwareController)
-            is IslandActivity.CaptureCompleteActivity -> CaptureExpandedContent(activity, stateStore)
+            is IslandActivity.CaptureCompleteActivity -> CaptureExpandedContent(activity, stateStore, onCollapse)
             is IslandActivity.LiveTaskActivity -> LiveTaskExpandedContent(activity, stateStore)
             is IslandActivity.BluetoothDeviceActivity -> BluetoothDeviceExpandedContent(activity)
             is IslandActivity.SystemPopupActivity -> SystemPopupExpandedContent(activity, hardwareController)
-            null -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Quick Shortcuts",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "${systemState.batteryLevel}% Battery",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AuraEmerald
-                    )
-                }
-            }
         }
-
-        // Animated interactive shortcuts row inside expanded island
-        InteractiveShortcutsBar(
-            shortcuts = shortcuts,
-            systemState = systemState,
-            stateStore = stateStore,
-            hardwareController = hardwareController,
-            onAfterAction = { if (activity == null) onCollapse() }
-        )
     }
 }
 
@@ -192,86 +161,120 @@ private fun CallExpandedContent(
         }
     }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(call.accentColor.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.weight(1f)
             ) {
-                Text(
-                    text = call.callerName.take(1).uppercase(),
-                    color = call.accentColor,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
-                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(IosPillSurface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = call.callerName.take(1).uppercase(),
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 20.sp
+                    )
+                }
+                Column {
+                    Text(
+                        text = if (call.isIncoming) "Incoming Call" else call.subtitle,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = IosGray,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = call.callerName,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = TextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-            Column {
-                Text(
-                    text = if (call.isIncoming) "Incoming Call" else formatSeconds(elapsedSec),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = call.accentColor
-                )
-                Text(
-                    text = call.callerName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = call.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+
+            if (call.isIncoming) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IosCircleActionButton(
+                        icon = Icons.Filled.CallEnd,
+                        bg = IosRedSolid,
+                        size = 46.dp,
+                        contentDesc = "Decline",
+                        onClick = { hardwareController.callDecline(call.notificationKey) }
+                    )
+                    IosCircleActionButton(
+                        icon = Icons.Filled.Call,
+                        bg = IosGreen,
+                        size = 46.dp,
+                        contentDesc = "Accept",
+                        onClick = { hardwareController.callAnswer(call.notificationKey) }
+                    )
+                }
+            } else {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = formatSeconds(elapsedSec),
+                        style = TextStyle(
+                            color = IosGreen,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                    AnimatedAudioVisualizer(
+                        isPlaying = true,
+                        barColor = IosGreen,
+                        barCount = 5,
+                        maxHeight = 16.dp
+                    )
+                }
             }
         }
 
-        if (call.isIncoming) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                CircleActionPill(
-                    icon = Icons.Filled.CallEnd,
-                    bg = AuraRed,
-                    contentDesc = "Decline call",
-                    onClick = { hardwareController.callDecline(call.notificationKey) }
-                )
-                CircleActionPill(
-                    icon = Icons.Filled.Call,
-                    bg = AuraEmerald,
-                    contentDesc = "Answer call",
-                    onClick = { hardwareController.callAnswer(call.notificationKey) }
-                )
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CircleActionPill(
+        if (!call.isIncoming) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IosCircleActionButton(
                     icon = if (call.isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
-                    bg = if (call.isMuted) AuraAmber else Color(0xFF252B3B),
-                    contentDesc = "Toggle mute",
+                    bg = if (call.isMuted) Color.White else IosPillSurface,
+                    iconTint = if (call.isMuted) Color.Black else Color.White,
+                    size = 46.dp,
+                    contentDesc = "Mute",
                     onClick = { hardwareController.callToggleMute(call.notificationKey) }
                 )
-                CircleActionPill(
-                    icon = Icons.Filled.VolumeUp,
-                    bg = if (call.isSpeakerOn) AuraCyan else Color(0xFF252B3B),
-                    contentDesc = "Toggle speaker",
+                IosCircleActionButton(
+                    icon = Icons.AutoMirrored.Filled.VolumeUp,
+                    bg = if (call.isSpeakerOn) Color.White else IosPillSurface,
+                    iconTint = if (call.isSpeakerOn) Color.Black else Color.White,
+                    size = 46.dp,
+                    contentDesc = "Speaker",
                     onClick = { hardwareController.callToggleSpeaker(call.notificationKey) }
                 )
-                CircleActionPill(
+                IosCircleActionButton(
                     icon = Icons.Filled.CallEnd,
-                    bg = AuraRed,
-                    contentDesc = "End call",
+                    bg = IosRedSolid,
+                    size = 46.dp,
+                    contentDesc = "End Call",
                     onClick = { hardwareController.callEnd(call.notificationKey) }
                 )
             }
@@ -284,7 +287,11 @@ private fun MediaExpandedContent(
     media: IslandActivity.MediaActivity,
     hardwareController: SystemHardwareController
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val totalSec = 214L
+    val elapsedSec = (totalSec * media.progress.coerceIn(0f, 1f)).toLong()
+    val remainingSec = (totalSec - elapsedSec).coerceAtLeast(0L)
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -293,18 +300,18 @@ private fun MediaExpandedContent(
             if (media.artwork != null) {
                 Image(
                     bitmap = media.artwork.asImageBitmap(),
-                    contentDescription = "Album art",
+                    contentDescription = "Album artwork",
                     modifier = Modifier
-                        .size(50.dp)
+                        .size(54.dp)
                         .clip(RoundedCornerShape(12.dp)),
                     contentScale = ContentScale.Crop
                 )
             } else {
                 Image(
                     painter = painterResource(id = R.drawable.img_album_cover),
-                    contentDescription = "Album art",
+                    contentDescription = "Album artwork",
                     modifier = Modifier
-                        .size(50.dp)
+                        .size(54.dp)
                         .clip(RoundedCornerShape(12.dp)),
                     contentScale = ContentScale.Crop
                 )
@@ -312,60 +319,104 @@ private fun MediaExpandedContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = media.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = media.artist,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                    color = IosGray,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             AnimatedAudioVisualizer(
                 isPlaying = media.isPlaying,
-                barColor = media.accentColor,
+                barColor = IosPink,
+                barCount = 6,
                 maxHeight = 20.dp
             )
         }
 
-        LinearProgressIndicator(
-            progress = { media.progress.coerceIn(0f, 1f) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(50)),
-            color = media.accentColor,
-            trackColor = Color(0xFF232836)
-        )
-
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = formatSeconds(elapsedSec),
+                style = TextStyle(color = IosGray, fontSize = 11.sp, fontFeatureSettings = "tnum")
+            )
+            LinearProgressIndicator(
+                progress = { media.progress.coerceIn(0f, 1f) },
+                modifier = Modifier
+                    .weight(1f)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = Color.White,
+                trackColor = IosPillSurface,
+                strokeCap = StrokeCap.Round
+            )
+            Text(
+                text = "-${formatSeconds(remainingSec)}",
+                style = TextStyle(color = IosGray, fontSize = 11.sp, fontFeatureSettings = "tnum")
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CircleActionPill(
-                icon = Icons.Filled.SkipPrevious,
-                bg = Color(0xFF1F2433),
-                contentDesc = "Previous track",
-                onClick = { hardwareController.mediaPrevious() }
-            )
-            CircleActionPill(
-                icon = if (media.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                bg = TextPrimary,
-                iconTint = Color.Black,
-                contentDesc = "Play or pause",
-                onClick = { hardwareController.mediaPlayPause() }
-            )
-            CircleActionPill(
-                icon = Icons.Filled.SkipNext,
-                bg = Color(0xFF1F2433),
-                contentDesc = "Next track",
-                onClick = { hardwareController.mediaNext() }
-            )
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable { hardwareController.mediaPrevious() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipPrevious,
+                    contentDescription = "Previous",
+                    tint = Color.White,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable { hardwareController.mediaPlayPause() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (media.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (media.isPlaying) "Pause" else "Play",
+                    tint = Color.White,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .clickable { hardwareController.mediaNext() },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.SkipNext,
+                    contentDescription = "Next",
+                    tint = Color.White,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
         }
     }
 }
@@ -398,49 +449,65 @@ private fun RecordingExpandedContent(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(AuraRed.copy(alpha = 0.22f)),
+                    .background(IosRed.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (rec.mode == RecordingMode.SCREEN) Icons.Filled.Videocam else Icons.Filled.Mic,
                     contentDescription = rec.mode.label,
-                    tint = AuraRed
+                    tint = IosRed,
+                    modifier = Modifier.size(22.dp)
                 )
             }
             Column {
                 Text(
-                    text = if (rec.isPaused) "${rec.mode.label} • Paused" else "${rec.mode.label} • REC",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AuraRed
+                    text = if (rec.isPaused) "${rec.mode.label} • Paused" else rec.mode.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = IosRed
                 )
                 Text(
                     text = formatSeconds(elapsedSec),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
+                    style = TextStyle(
+                        color = TextPrimary,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFeatureSettings = "tnum"
+                    )
                 )
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CircleActionPill(
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            AnimatedAudioVisualizer(
+                isPlaying = !rec.isPaused,
+                barColor = IosRed,
+                barCount = 4,
+                maxHeight = 18.dp
+            )
+            IosCircleActionButton(
                 icon = if (rec.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                bg = Color(0xFF252B3B),
-                contentDesc = "Pause or resume recording",
+                bg = IosPillSurface,
+                size = 40.dp,
+                contentDesc = if (rec.isPaused) "Resume" else "Pause",
                 onClick = {
                     hardwareController.triggerHaptic()
                     stateStore.toggleRecordingPause()
                 }
             )
-            CircleActionPill(
+            IosCircleActionButton(
                 icon = Icons.Filled.Stop,
-                bg = AuraRed,
-                contentDesc = "Stop recording",
+                bg = IosRedSolid,
+                size = 40.dp,
+                contentDesc = "Stop",
                 onClick = {
                     hardwareController.triggerHaptic(heavy = true)
                     stateStore.stopRecording()
@@ -466,13 +533,13 @@ private fun NotificationExpandedContent(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = banner.appName.uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = banner.accentColor
+                    text = banner.appName,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = IosBlue
                 )
                 Text(
                     text = banner.sender,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -480,15 +547,16 @@ private fun NotificationExpandedContent(
                 Text(
                     text = banner.message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = IosGray,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            CircleActionPill(
+            IosCircleActionButton(
                 icon = Icons.Filled.Close,
-                bg = Color(0xFF1F2433),
-                contentDesc = "Dismiss notification",
+                bg = IosPillSurface,
+                size = 34.dp,
+                contentDesc = "Dismiss",
                 onClick = { hardwareController.dismissNotification(banner.notificationKey) }
             )
         }
@@ -498,23 +566,23 @@ private fun NotificationExpandedContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(22.dp))
-                    .background(Color(0xFF1A1F2C))
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .background(IosFieldBg)
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.weight(1f)) {
                     if (replyText.isEmpty()) {
                         Text(
-                            text = "Quick reply to ${banner.sender}...",
+                            text = "Message",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                            color = IosGray
                         )
                     }
                     BasicTextField(
                         value = replyText,
                         onValueChange = { replyText = it },
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary),
-                        cursorBrush = SolidColor(AuraCyan),
+                        cursorBrush = SolidColor(IosBlue),
                         singleLine = true,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -526,9 +594,9 @@ private fun NotificationExpandedContent(
                 Spacer(modifier = Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(30.dp)
                         .clip(CircleShape)
-                        .background(if (replyText.isNotBlank()) AuraCyan else Color(0xFF2B3245))
+                        .background(if (replyText.isNotBlank()) IosBlue else IosPillSurface)
                         .clickable {
                             if (replyText.isNotBlank()) {
                                 onRequestTextInputFocus(false)
@@ -540,9 +608,9 @@ private fun NotificationExpandedContent(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Send,
-                        contentDescription = "Send quick reply",
-                        tint = if (replyText.isNotBlank()) Color.Black else TextSecondary,
-                        modifier = Modifier.size(16.dp)
+                        contentDescription = "Send",
+                        tint = if (replyText.isNotBlank()) Color.White else IosGray,
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
@@ -567,35 +635,38 @@ private fun AlarmExpandedContent(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(AuraOrange.copy(alpha = 0.2f)),
+                    .background(IosOrange.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Alarm, contentDescription = "Alarm", tint = AuraOrange)
+                Icon(Icons.Filled.Alarm, contentDescription = "Alarm", tint = IosOrange, modifier = Modifier.size(22.dp))
             }
             Column {
                 Text(
                     text = "${alarm.label} • ${alarm.formattedTime}",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = TextPrimary
                 )
                 Text(
-                    text = "Rings in ${alarm.minutesRemaining} min",
+                    text = "In ${alarm.minutesRemaining} min",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = AuraOrange
+                    color = IosOrange
                 )
             }
         }
-        CircleActionPill(
-            icon = Icons.Filled.Close,
-            bg = Color(0xFF252B3B),
-            contentDesc = "Dismiss alarm alert",
-            onClick = {
-                hardwareController.triggerHaptic()
-                stateStore.removeActivity(alarm.id)
-            }
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(18.dp))
+                .background(IosPillSurface)
+                .clickable {
+                    hardwareController.triggerHaptic()
+                    stateStore.removeActivity(alarm.id)
+                }
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text("Dismiss", style = MaterialTheme.typography.labelLarge, color = TextPrimary)
+        }
     }
 }
 
@@ -617,63 +688,66 @@ private fun NavigationExpandedContent(
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(50.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(AuraEmerald.copy(alpha = 0.2f)),
+                    .background(IosGreen.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (nav.turnIconBitmap != null) {
                     Image(
                         bitmap = nav.turnIconBitmap.asImageBitmap(),
                         contentDescription = nav.instruction,
-                        modifier = Modifier.size(30.dp),
+                        modifier = Modifier.size(32.dp),
                         contentScale = ContentScale.Fit
                     )
                 } else {
                     Icon(
                         imageVector = maneuverIcon(nav.maneuver),
                         contentDescription = nav.instruction,
-                        tint = AuraEmerald,
-                        modifier = Modifier.size(26.dp)
+                        tint = Color.White,
+                        modifier = Modifier.size(30.dp)
                     )
                 }
             }
             Column {
                 Text(
-                    text = "${nav.distanceText} • ${nav.etaText}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AuraEmerald,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    text = nav.distanceText,
+                    style = TextStyle(
+                        color = TextPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    maxLines = 1
                 )
                 Text(
                     text = nav.instruction,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
                     color = TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (nav.destination.isNotBlank()) {
-                    Text(
-                        text = nav.destination,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                Text(
+                    text = if (nav.destination.isNotBlank()) "${nav.etaText} • ${nav.destination}" else nav.etaText,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
+                    color = IosGreen,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-        CircleActionPill(
-            icon = Icons.Filled.Close,
-            bg = AuraRed.copy(alpha = 0.22f),
-            iconTint = AuraRed,
-            contentDesc = "Exit navigation",
-            onClick = {
-                hardwareController.triggerHaptic(heavy = true)
-                stateStore.exitNavigation()
-            }
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(18.dp))
+                .background(IosRedSolid)
+                .clickable {
+                    hardwareController.triggerHaptic(heavy = true)
+                    stateStore.exitNavigation()
+                }
+                .padding(horizontal = 14.dp, vertical = 9.dp)
+        ) {
+            Text("End", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = Color.White)
+        }
     }
 }
 
@@ -699,80 +773,69 @@ private fun TimerExpandedContent(
             remainingMs = timer.remainingWhenPausedMs
         }
     }
-    val progress = (remainingMs.toFloat() / timer.totalDurationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Authentic iOS Clock Timer Dynamic Island layout: left action circles, right amber label & tabular countdown
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(AuraOrange.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Filled.HourglassBottom, contentDescription = "Timer", tint = AuraOrange)
+            IosCircleActionButton(
+                icon = if (timer.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                bg = IosOrange.copy(alpha = 0.28f),
+                iconTint = IosOrange,
+                size = 46.dp,
+                contentDesc = if (timer.isPaused) "Resume" else "Pause",
+                onClick = {
+                    hardwareController.triggerHaptic()
+                    stateStore.toggleTimerPause()
                 }
-                Column {
-                    Text(
-                        text = if (timer.isPaused) "${timer.label} • Paused" else timer.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AuraOrange
-                    )
-                    Text(
-                        text = formatSeconds(remainingMs / 1000L),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = TextPrimary
-                    )
+            )
+            IosCircleActionButton(
+                icon = Icons.Filled.Close,
+                bg = IosPillSurface,
+                iconTint = Color.White,
+                size = 46.dp,
+                contentDesc = "Cancel",
+                onClick = {
+                    hardwareController.triggerHaptic(heavy = true)
+                    stateStore.stopTimer()
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                CircleActionPill(
-                    icon = Icons.Filled.Add,
-                    bg = Color(0xFF252B3B),
-                    contentDesc = "Add 1 minute",
-                    onClick = {
+            )
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(IosPillSurface)
+                    .clickable {
                         hardwareController.triggerHaptic()
                         stateStore.addOneMinuteToTimer()
                     }
-                )
-                CircleActionPill(
-                    icon = if (timer.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                    bg = AuraOrange,
-                    iconTint = Color.Black,
-                    contentDesc = "Pause or resume timer",
-                    onClick = {
-                        hardwareController.triggerHaptic()
-                        stateStore.toggleTimerPause()
-                    }
-                )
-                CircleActionPill(
-                    icon = Icons.Filled.Stop,
-                    bg = Color(0xFF252B3B),
-                    contentDesc = "Stop timer",
-                    onClick = {
-                        hardwareController.triggerHaptic(heavy = true)
-                        stateStore.stopTimer()
-                    }
-                )
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+            ) {
+                Text("+1m", color = Color.White, style = MaterialTheme.typography.labelMedium)
             }
         }
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(4.dp)
-                .clip(RoundedCornerShape(50)),
-            color = AuraOrange,
-            trackColor = Color(0xFF232836)
-        )
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = if (timer.isPaused) "${timer.label} Paused" else timer.label,
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp),
+                color = IosOrange
+            )
+            Text(
+                text = formatSeconds(remainingMs / 1000L),
+                style = TextStyle(
+                    color = IosOrange,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Light,
+                    fontFeatureSettings = "tnum"
+                )
+            )
+        }
     }
 }
 
@@ -806,61 +869,59 @@ private fun StopwatchExpandedContent(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(AuraCyan.copy(alpha = 0.2f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Filled.Timer, contentDescription = "Stopwatch", tint = AuraCyan)
-            }
-            Column {
-                Text(
-                    text = sw.lastLapText ?: if (sw.isPaused) "Stopwatch • Paused" else "Stopwatch",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AuraCyan,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = formatMillisTenths(elapsedMs),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            CircleActionPill(
+            IosCircleActionButton(
                 icon = Icons.Filled.Flag,
-                bg = Color(0xFF252B3B),
-                contentDesc = "Lap stopwatch",
+                bg = IosPillSurface,
+                iconTint = Color.White,
+                size = 44.dp,
+                contentDesc = "Lap",
                 onClick = {
                     hardwareController.triggerHaptic()
                     stateStore.lapStopwatch()
                 }
             )
-            CircleActionPill(
+            IosCircleActionButton(
                 icon = if (sw.isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                bg = AuraCyan,
-                iconTint = Color.Black,
-                contentDesc = "Pause or resume stopwatch",
+                bg = IosOrange.copy(alpha = 0.28f),
+                iconTint = IosOrange,
+                size = 44.dp,
+                contentDesc = if (sw.isPaused) "Start" else "Pause",
                 onClick = {
                     hardwareController.triggerHaptic()
                     stateStore.toggleStopwatchPause()
                 }
             )
-            CircleActionPill(
-                icon = Icons.Filled.Stop,
-                bg = Color(0xFF252B3B),
-                contentDesc = "Stop stopwatch",
+            IosCircleActionButton(
+                icon = Icons.Filled.Close,
+                bg = IosPillSurface,
+                iconTint = Color.White,
+                size = 44.dp,
+                contentDesc = "Stop",
                 onClick = {
                     hardwareController.triggerHaptic(heavy = true)
                     stateStore.stopStopwatch()
                 }
+            )
+        }
+
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = sw.lastLapText ?: if (sw.isPaused) "Stopwatch Paused" else "Stopwatch",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (sw.lastLapText != null) IosGray else IosOrange,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = formatMillisTenths(elapsedMs),
+                style = TextStyle(
+                    color = IosOrange,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Light,
+                    fontFeatureSettings = "tnum"
+                )
             )
         }
     }
@@ -869,7 +930,8 @@ private fun StopwatchExpandedContent(
 @Composable
 private fun CaptureExpandedContent(
     capture: IslandActivity.CaptureCompleteActivity,
-    stateStore: IslandStateStore
+    stateStore: IslandStateStore,
+    onCollapse: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -884,7 +946,7 @@ private fun CaptureExpandedContent(
             if (capture.thumbnail != null) {
                 Image(
                     bitmap = capture.thumbnail.asImageBitmap(),
-                    contentDescription = "Capture preview",
+                    contentDescription = "Capture thumbnail",
                     modifier = Modifier
                         .size(46.dp)
                         .clip(RoundedCornerShape(10.dp)),
@@ -895,37 +957,41 @@ private fun CaptureExpandedContent(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(AuraViolet.copy(alpha = 0.22f)),
+                        .background(IosGreen.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = if (capture.isVideo) Icons.Filled.Videocam else Icons.Filled.PhotoLibrary,
                         contentDescription = "Capture saved",
-                        tint = AuraViolet
+                        tint = IosGreen
                     )
                 }
             }
             Column {
                 Text(
                     text = if (capture.isVideo) "Screen Recording Saved" else "Screenshot Saved",
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = TextPrimary
                 )
                 Text(
-                    text = "${capture.fileName} • ${capture.folderName}",
+                    text = "Saved to ${capture.folderName}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = IosGray,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        CircleActionPill(
-            icon = Icons.Filled.CheckCircle,
-            bg = AuraEmerald.copy(alpha = 0.2f),
-            iconTint = AuraEmerald,
-            contentDesc = "Acknowledge capture",
-            onClick = { stateStore.removeActivity(capture.id) }
+        IosCircleActionButton(
+            icon = Icons.Filled.Check,
+            bg = IosGreen.copy(alpha = 0.22f),
+            iconTint = IosGreen,
+            size = 38.dp,
+            contentDesc = "Done",
+            onClick = {
+                stateStore.removeActivity(capture.id)
+                onCollapse()
+            }
         )
     }
 }
@@ -935,7 +1001,7 @@ private fun LiveTaskExpandedContent(
     task: IslandActivity.LiveTaskActivity,
     stateStore: IslandStateStore
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -943,12 +1009,12 @@ private fun LiveTaskExpandedContent(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.weight(1f)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
                         .background(task.accentColor.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
@@ -957,18 +1023,13 @@ private fun LiveTaskExpandedContent(
                         imageVector = liveCategoryIcon(task.category),
                         contentDescription = task.category.label,
                         tint = task.accentColor,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
                 Column {
                     Text(
-                        text = "${task.category.label.uppercase()} • ${task.etaText}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = task.accentColor
-                    )
-                    Text(
                         text = task.title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = TextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -976,27 +1037,45 @@ private fun LiveTaskExpandedContent(
                     Text(
                         text = task.subtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = TextSecondary,
+                        color = IosGray,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            CircleActionPill(
-                icon = Icons.Filled.Close,
-                bg = Color(0xFF232836),
-                contentDesc = "Dismiss live activity",
-                onClick = { stateStore.removeActivity(task.id) }
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (task.etaText.isNotBlank()) {
+                    Text(
+                        text = task.etaText,
+                        style = TextStyle(
+                            color = task.accentColor,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        )
+                    )
+                }
+                IosCircleActionButton(
+                    icon = Icons.Filled.Close,
+                    bg = IosPillSurface,
+                    size = 32.dp,
+                    contentDesc = "Dismiss",
+                    onClick = { stateStore.removeActivity(task.id) }
+                )
+            }
         }
         LinearProgressIndicator(
             progress = { task.progress.coerceIn(0f, 1f) },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(5.dp)
+                .height(4.dp)
                 .clip(RoundedCornerShape(50)),
             color = task.accentColor,
-            trackColor = Color(0xFF222836)
+            trackColor = IosPillSurface,
+            strokeCap = StrokeCap.Round
         )
     }
 }
@@ -1014,37 +1093,44 @@ private fun BluetoothDeviceExpandedContent(bt: IslandActivity.BluetoothDeviceAct
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(46.dp)
                     .clip(CircleShape)
-                    .background(bt.accentColor.copy(alpha = 0.2f)),
+                    .background(IosPillSurface),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.Headphones, contentDescription = "Bluetooth Device", tint = bt.accentColor)
+                Icon(Icons.Filled.Headphones, contentDescription = bt.deviceName, tint = Color.White)
             }
             Column {
                 Text(
                     text = if (bt.isConnected) "Connected" else "Disconnected",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = bt.accentColor
+                    style = MaterialTheme.typography.labelMedium,
+                    color = IosGray
                 )
                 Text(
                     text = bt.deviceName,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = TextPrimary
                 )
             }
         }
         bt.batteryPercent?.let { pct ->
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AuraEmerald.copy(alpha = 0.18f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-            ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(42.dp)) {
+                CircularProgressIndicator(
+                    progress = { (pct / 100f).coerceIn(0f, 1f) },
+                    modifier = Modifier.size(40.dp),
+                    color = if (pct <= 20) IosRed else IosGreen,
+                    trackColor = IosPillSurface,
+                    strokeWidth = 3.5.dp,
+                    strokeCap = StrokeCap.Round
+                )
                 Text(
-                    text = "$pct%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AuraEmerald
+                    text = "$pct",
+                    style = TextStyle(
+                        color = TextPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    )
                 )
             }
         }
@@ -1070,127 +1156,56 @@ private fun SystemPopupExpandedContent(
                 modifier = Modifier
                     .size(42.dp)
                     .clip(CircleShape)
-                    .background(popup.accentColor.copy(alpha = 0.22f)),
+                    .background(popup.accentColor.copy(alpha = 0.2f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = systemPopupIcon(popup.activityType),
                     contentDescription = popup.title,
-                    tint = popup.accentColor
+                    tint = popup.accentColor,
+                    modifier = Modifier.size(21.dp)
                 )
             }
             Column {
                 Text(
                     text = popup.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     color = TextPrimary
                 )
                 Text(
                     text = popup.subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
+                    color = if (popup.activityType == ActivityType.LOW_BATTERY) IosRed else IosGray,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        if (popup.activityType == ActivityType.LOW_BATTERY) {
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AuraAmber)
-                    .clickable { hardwareController.toggleBatterySaver() }
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-            ) {
-                Text("Saver", color = Color.Black, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-}
-
-@Composable
-fun InteractiveShortcutsBar(
-    shortcuts: List<ShortcutAction>,
-    systemState: SystemControlState,
-    stateStore: IslandStateStore,
-    hardwareController: SystemHardwareController,
-    onAfterAction: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        shortcuts.take(6).forEach { action ->
-            val isActive = when (action) {
-                ShortcutAction.FLASHLIGHT -> systemState.flashlightOn
-                ShortcutAction.WIFI -> systemState.wifiOn
-                ShortcutAction.BLUETOOTH -> systemState.bluetoothOn
-                ShortcutAction.ROTATION_LOCK -> systemState.rotationLocked
-                ShortcutAction.BATTERY_SAVER -> systemState.batterySaverOn
-                ShortcutAction.VOICE_RECORD, ShortcutAction.SCREEN_RECORD -> {
-                    stateStore.activities.value.any { it is IslandActivity.RecordingActivity }
-                }
-                ShortcutAction.TIMER -> {
-                    stateStore.activities.value.any { it is IslandActivity.TimerActivity }
-                }
-                ShortcutAction.STOPWATCH -> {
-                    stateStore.activities.value.any { it is IslandActivity.StopwatchActivity }
-                }
-                ShortcutAction.CAMERA -> false
-            }
-            val scale by animateFloatAsState(
-                targetValue = if (isActive) 1.06f else 1.0f,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                label = "shortcut_scale"
-            )
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .scale(scale)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable {
-                        when (action) {
-                            ShortcutAction.FLASHLIGHT -> hardwareController.toggleFlashlight()
-                            ShortcutAction.WIFI -> hardwareController.toggleWifi()
-                            ShortcutAction.BLUETOOTH -> hardwareController.toggleBluetooth()
-                            ShortcutAction.ROTATION_LOCK -> hardwareController.toggleRotationLock()
-                            ShortcutAction.BATTERY_SAVER -> hardwareController.toggleBatterySaver()
-                            ShortcutAction.VOICE_RECORD -> stateStore.startOrUpdateRecording(RecordingMode.VOICE)
-                            ShortcutAction.SCREEN_RECORD -> stateStore.startOrUpdateRecording(RecordingMode.SCREEN)
-                            ShortcutAction.TIMER -> stateStore.startTimer(5 * 60_000L, "5m Timer")
-                            ShortcutAction.STOPWATCH -> stateStore.startStopwatch("Stopwatch")
-                            ShortcutAction.CAMERA -> hardwareController.openCamera()
-                        }
-                        onAfterAction()
-                    }
-                    .padding(4.dp)
-            ) {
+        when {
+            popup.activityType == ActivityType.LOW_BATTERY -> {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(if (isActive) AuraCyan else Color(0xFF1D2230))
-                        .border(
-                            width = 1.dp,
-                            color = if (isActive) AuraCyan else Color(0xFF2D3548),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(IosYellow)
+                        .clickable { hardwareController.toggleBatterySaver() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Icon(
-                        imageVector = shortcutIcon(action),
-                        contentDescription = action.label,
-                        tint = if (isActive) Color.Black else TextPrimary,
-                        modifier = Modifier.size(18.dp)
+                    Text(
+                        text = "Low Power Mode",
+                        color = Color.Black,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
                     )
                 }
-                Spacer(modifier = Modifier.height(3.dp))
+            }
+            popup.batteryPercent != null -> {
                 Text(
-                    text = action.label,
-                    fontSize = 9.sp,
-                    color = if (isActive) AuraCyan else TextSecondary,
-                    maxLines = 1
+                    text = "${popup.batteryPercent}%",
+                    style = TextStyle(
+                        color = popup.accentColor,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum"
+                    )
                 )
             }
         }
@@ -1198,16 +1213,17 @@ fun InteractiveShortcutsBar(
 }
 
 @Composable
-private fun CircleActionPill(
+private fun IosCircleActionButton(
     icon: ImageVector,
     bg: Color,
     contentDesc: String,
     iconTint: Color = Color.White,
+    size: androidx.compose.ui.unit.Dp = 40.dp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
-            .size(38.dp)
+            .size(size)
             .clip(CircleShape)
             .background(bg)
             .clickable(onClick = onClick),
@@ -1217,22 +1233,9 @@ private fun CircleActionPill(
             imageVector = icon,
             contentDescription = contentDesc,
             tint = iconTint,
-            modifier = Modifier.size(19.dp)
+            modifier = Modifier.size(size * 0.5f)
         )
     }
-}
-
-fun shortcutIcon(action: ShortcutAction): ImageVector = when (action) {
-    ShortcutAction.FLASHLIGHT -> Icons.Filled.FlashlightOn
-    ShortcutAction.WIFI -> Icons.Filled.Wifi
-    ShortcutAction.BLUETOOTH -> Icons.Filled.Bluetooth
-    ShortcutAction.ROTATION_LOCK -> Icons.Filled.ScreenRotation
-    ShortcutAction.BATTERY_SAVER -> Icons.Filled.BatterySaver
-    ShortcutAction.VOICE_RECORD -> Icons.Filled.Mic
-    ShortcutAction.SCREEN_RECORD -> Icons.Filled.Videocam
-    ShortcutAction.TIMER -> Icons.Filled.HourglassBottom
-    ShortcutAction.STOPWATCH -> Icons.Filled.Timer
-    ShortcutAction.CAMERA -> Icons.Filled.CameraAlt
 }
 
 fun maneuverIcon(maneuver: ManeuverType): ImageVector = when (maneuver) {
@@ -1263,13 +1266,13 @@ fun systemPopupIcon(type: ActivityType): ImageVector = when (type) {
     ActivityType.BLUETOOTH_STATUS, ActivityType.BLUETOOTH_DEVICE -> Icons.Filled.Bluetooth
     ActivityType.NFC_STATUS -> Icons.Filled.Nfc
     ActivityType.FLASHLIGHT -> Icons.Filled.FlashlightOn
-    ActivityType.ROTATION_LOCK -> Icons.Filled.ScreenRotation
+    ActivityType.ROTATION_LOCK -> Icons.Filled.ScreenLockPortrait
     ActivityType.DEBUGGING_STATUS -> Icons.Filled.DeveloperMode
     ActivityType.CHARGING_STATE -> Icons.Filled.BatteryChargingFull
     ActivityType.BATTERY_SAVER -> Icons.Filled.BatterySaver
-    ActivityType.LOW_BATTERY -> Icons.Filled.Warning
+    ActivityType.LOW_BATTERY -> Icons.Filled.BatteryAlert
     ActivityType.ALARM_PRE_ALERT -> Icons.Filled.Alarm
-    else -> Icons.Filled.CheckCircle
+    else -> Icons.Filled.Check
 }
 
 private fun formatSeconds(sec: Long): String {

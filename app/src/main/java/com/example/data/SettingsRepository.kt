@@ -12,7 +12,6 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.ActivityType
 import com.example.model.IslandSettings
 import com.example.model.IslandStyleMode
-import com.example.model.ShortcutAction
 import com.example.model.SplitBubbleMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -34,7 +33,6 @@ class SettingsRepository(private val context: Context) {
         val ALARM_LEAD_MINUTES = intPreferencesKey("alarm_lead_minutes")
         val LOW_BATTERY_THRESHOLD = intPreferencesKey("low_battery_threshold")
         val SCREENSHOT_FOLDER_URI = stringPreferencesKey("screenshot_folder_uri")
-        val SHORTCUTS_CSV = stringPreferencesKey("shortcuts_csv")
 
         fun activityKey(type: ActivityType) = booleanPreferencesKey("act_${type.name}")
     }
@@ -44,11 +42,6 @@ class SettingsRepository(private val context: Context) {
             ?: IslandStyleMode.DYNAMIC_ISLAND
         val splitMode = prefs[Keys.SPLIT_BUBBLE_MODE]?.let { runCatching { SplitBubbleMode.valueOf(it) }.getOrNull() }
             ?: SplitBubbleMode.TRIPLE
-        val shortcuts = prefs[Keys.SHORTCUTS_CSV]
-            ?.split(",")
-            ?.mapNotNull { token -> runCatching { ShortcutAction.valueOf(token) }.getOrNull() }
-            ?.takeIf { it.isNotEmpty() }
-            ?: IslandSettings().enabledShortcuts
 
         val activityMap = ActivityType.entries.associateWith { type ->
             prefs[Keys.activityKey(type)] ?: true
@@ -67,8 +60,7 @@ class SettingsRepository(private val context: Context) {
             alarmLeadMinutes = (prefs[Keys.ALARM_LEAD_MINUTES] ?: 30).coerceIn(1, 120),
             lowBatteryThreshold = (prefs[Keys.LOW_BATTERY_THRESHOLD] ?: 15).coerceIn(5, 20),
             screenshotFolderUri = prefs[Keys.SCREENSHOT_FOLDER_URI],
-            enabledActivities = activityMap,
-            enabledShortcuts = shortcuts
+            enabledActivities = activityMap
         )
     }
 
@@ -133,24 +125,6 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAllActivitiesEnabled(enabled: Boolean) {
         context.islandDataStore.edit { prefs ->
             ActivityType.entries.forEach { prefs[Keys.activityKey(it)] = enabled }
-        }
-    }
-
-    suspend fun toggleShortcut(action: ShortcutAction) {
-        context.islandDataStore.edit { prefs ->
-            val current = prefs[Keys.SHORTCUTS_CSV]
-                ?.split(",")
-                ?.mapNotNull { runCatching { ShortcutAction.valueOf(it) }.getOrNull() }
-                ?.toMutableList()
-                ?: IslandSettings().enabledShortcuts.toMutableList()
-
-            if (current.contains(action)) {
-                if (current.size > 1) current.remove(action)
-            } else {
-                if (current.size >= 6) current.removeAt(0)
-                current.add(action)
-            }
-            prefs[Keys.SHORTCUTS_CSV] = current.joinToString(",") { it.name }
         }
     }
 }

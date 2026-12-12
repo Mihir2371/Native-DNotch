@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.ToggleOn
 import androidx.compose.material.icons.filled.Tune
@@ -51,7 +50,6 @@ import com.example.service.IslandAccessibilityService
 import com.example.ui.MainViewModel
 import com.example.ui.screens.ActivitiesScreen
 import com.example.ui.screens.LiveTestScreen
-import com.example.ui.screens.ShortcutsScreen
 import com.example.ui.screens.StudioScreen
 import com.example.ui.theme.AuraCyan
 import com.example.ui.theme.NotchAuraTheme
@@ -145,7 +143,6 @@ private fun NotchAuraRootScreen(viewModel: MainViewModel) {
                 val tabs = listOf(
                     Triple(stringResource(R.string.tab_studio), Icons.Filled.Tune, "nav_studio"),
                     Triple(stringResource(R.string.tab_activities), Icons.Filled.ToggleOn, "nav_activities"),
-                    Triple(stringResource(R.string.tab_shortcuts), Icons.Filled.Bolt, "nav_shortcuts"),
                     Triple(stringResource(R.string.tab_triggers), Icons.Filled.PlayCircle, "nav_triggers")
                 )
                 tabs.forEachIndexed { idx, (title, icon, tag) ->
@@ -216,13 +213,7 @@ private fun NotchAuraRootScreen(viewModel: MainViewModel) {
                     onPickScreenshotFolder = { folderPickerLauncher.launch(null) }
                 )
 
-                2 -> ShortcutsScreen(
-                    viewModel = viewModel,
-                    settings = settings,
-                    systemState = systemState
-                )
-
-                3 -> LiveTestScreen(
+                2 -> LiveTestScreen(
                     viewModel = viewModel,
                     privacyStatus = privacyStatus
                 )

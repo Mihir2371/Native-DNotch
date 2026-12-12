@@ -201,7 +201,7 @@ fun StudioScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (activities.isEmpty()) "Tap capsule to open shortcuts"
+                        text = if (activities.isEmpty()) "Dynamic Island ready"
                         else "${activities.size} active • Tap to expand",
                         style = MaterialTheme.typography.labelMedium,
                         color = TextPrimary.copy(alpha = 0.85f)

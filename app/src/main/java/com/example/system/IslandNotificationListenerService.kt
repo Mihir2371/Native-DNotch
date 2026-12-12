@@ -22,10 +22,11 @@ import com.example.model.IslandActivity
 import com.example.model.LiveTaskCategory
 import com.example.model.ManeuverType
 import com.example.model.RecordingMode
-import com.example.ui.theme.AuraAmber
-import com.example.ui.theme.AuraCyan
-import com.example.ui.theme.AuraEmerald
-import com.example.ui.theme.AuraViolet
+import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosGreen
+import com.example.ui.theme.IosOrange
+import com.example.ui.theme.IosPink
+import com.example.ui.theme.IosPurple
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -188,8 +189,8 @@ class IslandNotificationListenerService : NotificationListenerService() {
                     IslandActivity.CaptureCompleteActivity(
                         id = "capture_notif_${sbn.key}",
                         isVideo = combined.contains("recording"),
-                        fileName = title.ifBlank { "Capture Saved" },
-                        folderName = "System Captures"
+                        fileName = title.ifBlank { if (combined.contains("recording")) "Screen Recording" else "Screenshot" },
+                        folderName = "Photos"
                     )
                 )
                 return
@@ -365,7 +366,7 @@ class IslandNotificationListenerService : NotificationListenerService() {
             val fmt = SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(triggerAt))
             store?.pushActivity(
                 IslandActivity.AlarmCountdownActivity(
-                    label = title.ifBlank { "Upcoming Alarm" },
+                    label = title.ifBlank { "Alarm" },
                     triggerTimeMs = triggerAt,
                     minutesRemaining = mins,
                     formattedTime = fmt
@@ -418,8 +419,8 @@ class IslandNotificationListenerService : NotificationListenerService() {
         store?.pushActivity(
             IslandActivity.CallActivity(
                 id = "call_${sbn.key}",
-                callerName = title.ifBlank { "Incoming Call" },
-                subtitle = text.ifBlank { if (isIncoming) "Incoming call" else "Ongoing call" },
+                callerName = title.ifBlank { "Unknown" },
+                subtitle = text.ifBlank { if (isIncoming) "Incoming Call" else "mobile" },
                 isIncoming = isIncoming,
                 notificationKey = sbn.key
             )
@@ -455,11 +456,11 @@ class IslandNotificationListenerService : NotificationListenerService() {
     }
 
     private fun categoryColor(cat: LiveTaskCategory): Color = when (cat) {
-        LiveTaskCategory.DELIVERY, LiveTaskCategory.RIDE -> AuraAmber
-        LiveTaskCategory.DOWNLOAD, LiveTaskCategory.INSTALL -> AuraCyan
-        LiveTaskCategory.UPLOAD, LiveTaskCategory.QUICK_SHARE, LiveTaskCategory.TRANSFER -> AuraEmerald
-        LiveTaskCategory.COPY, LiveTaskCategory.MOVE -> AuraViolet
-        LiveTaskCategory.DELETE -> Color(0xFFFB7185)
+        LiveTaskCategory.DELIVERY -> IosOrange
+        LiveTaskCategory.RIDE, LiveTaskCategory.DOWNLOAD, LiveTaskCategory.UPLOAD, LiveTaskCategory.INSTALL, LiveTaskCategory.QUICK_SHARE -> IosBlue
+        LiveTaskCategory.TRANSFER -> IosGreen
+        LiveTaskCategory.COPY, LiveTaskCategory.MOVE -> IosPurple
+        LiveTaskCategory.DELETE -> IosPink
     }
 
     private fun findReplyAction(notif: Notification): Notification.Action? {

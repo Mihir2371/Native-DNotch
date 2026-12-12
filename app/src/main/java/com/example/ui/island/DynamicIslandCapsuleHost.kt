@@ -4,20 +4,20 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,19 +47,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -71,13 +76,17 @@ import com.example.model.IslandStyleMode
 import com.example.model.PrivacyStatus
 import com.example.model.RecordingMode
 import com.example.system.SystemHardwareController
-import com.example.ui.theme.AuraEmerald
-import com.example.ui.theme.AuraOrange
-import com.example.ui.theme.AuraRed
-import com.example.ui.theme.AuraViolet
+import com.example.ui.theme.IosBlue
+import com.example.ui.theme.IosGray
+import com.example.ui.theme.IosGreen
+import com.example.ui.theme.IosOrange
+import com.example.ui.theme.IosPillSurface
+import com.example.ui.theme.IosPink
+import com.example.ui.theme.IosRed
 import com.example.ui.theme.IslandPitchBlack
 import com.example.ui.theme.IslandRimGlow
 import com.example.ui.theme.TextPrimary
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -93,7 +102,7 @@ fun DynamicIslandCapsuleHost(
     modifier: Modifier = Modifier
 ) {
     val primaryActivity = activities.firstOrNull { it.id == expandedActivityId } ?: activities.firstOrNull()
-    val isExpanded = expandedActivityId != null
+    val isExpanded = expandedActivityId != null && primaryActivity != null
     val isNotchMode = settings.styleMode == IslandStyleMode.IPHONE_13_NOTCH
 
     val maxBubbles = settings.splitBubbleMode.maxBubbles
@@ -103,10 +112,26 @@ fun DynamicIslandCapsuleHost(
         emptyList()
     }
 
-    val baseIdleWidth = (if (isNotchMode) 152.dp else 124.dp) * settings.widthScale
-    val compactActiveWidth = (if (isNotchMode) 224.dp else 206.dp) * settings.widthScale
+    var idleBounce by remember { mutableStateOf(false) }
+    LaunchedEffect(idleBounce) {
+        if (idleBounce) {
+            delay(180L)
+            idleBounce = false
+        }
+    }
+    val bounceScale by animateFloatAsState(
+        targetValue = if (idleBounce) 1.05f else 1.0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "idle_bounce"
+    )
+
+    val baseIdleWidth = (if (isNotchMode) 152.dp else 122.dp) * settings.widthScale
+    val compactActiveWidth = (if (isNotchMode) 226.dp else 210.dp) * settings.widthScale
     val targetWidth = when {
-        isExpanded -> 356.dp
+        isExpanded -> 360.dp
         primaryActivity != null -> compactActiveWidth
         else -> baseIdleWidth
     }
@@ -127,10 +152,10 @@ fun DynamicIslandCapsuleHost(
     val shape = if (isNotchMode) {
         Iphone13NotchShape(
             earRadiusDp = if (isExpanded) 12.dp else 10.dp,
-            bottomRadiusDp = if (isExpanded) 28.dp else settings.cornerRadiusDp.dp.coerceAtMost(22.dp)
+            bottomRadiusDp = if (isExpanded) 32.dp else settings.cornerRadiusDp.dp.coerceAtMost(22.dp)
         )
     } else {
-        RoundedCornerShape(if (isExpanded) 30.dp else settings.cornerRadiusDp.dp)
+        RoundedCornerShape(if (isExpanded) 34.dp else settings.cornerRadiusDp.dp)
     }
 
     Box(
@@ -144,34 +169,41 @@ fun DynamicIslandCapsuleHost(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Left split satellite bubble (Triple mode when 3 activities are active)
-            if (secondaryBubbles.size >= 2) {
-                SatelliteActivityBubble(
-                    activity = secondaryBubbles[1],
-                    heightDp = compactHeight,
-                    onClick = {
-                        if (settings.hapticFeedbackEnabled) hardwareController.triggerHaptic()
-                        stateStore.setExpandedActivity(secondaryBubbles[1].id)
-                    }
-                )
+            AnimatedVisibility(
+                visible = secondaryBubbles.size >= 2,
+                enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                secondaryBubbles.getOrNull(1)?.let { leftBubble ->
+                    SatelliteActivityBubble(
+                        activity = leftBubble,
+                        heightDp = compactHeight,
+                        onClick = {
+                            if (settings.hapticFeedbackEnabled) hardwareController.triggerHaptic()
+                            stateStore.setExpandedActivity(leftBubble.id)
+                        }
+                    )
+                }
             }
 
             // Main Dynamic Island / iPhone 13 Notch Capsule
             Box(
                 modifier = Modifier
+                    .scale(bounceScale)
                     .width(animatedWidth)
-                    .widthIn(max = 380.dp)
+                    .widthIn(max = 382.dp)
                     .animateContentSize(
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,
                             stiffness = Spring.StiffnessMediumLow
                         )
                     )
-                    .shadow(elevation = if (isNotchMode) 6.dp else 12.dp, shape = shape)
+                    .shadow(elevation = if (isNotchMode) 6.dp else 14.dp, shape = shape)
                     .clip(shape)
                     .background(IslandPitchBlack)
                     .then(
                         if (!isNotchMode) {
-                            Modifier.border(0.8.dp, IslandRimGlow, shape)
+                            Modifier.border(0.6.dp, IslandRimGlow, shape)
                         } else {
                             Modifier
                         }
@@ -182,15 +214,22 @@ fun DynamicIslandCapsuleHost(
                             if (isExpanded) {
                                 onRequestTextInputFocus(false)
                                 stateStore.setExpandedActivity(null)
+                            } else if (primaryActivity != null) {
+                                stateStore.setExpandedActivity(primaryActivity.id)
                             } else {
-                                stateStore.setExpandedActivity(primaryActivity?.id ?: "shortcuts_panel")
+                                idleBounce = true
                             }
                         },
                         onLongClick = {
                             if (settings.hapticFeedbackEnabled) hardwareController.triggerHaptic(heavy = true)
-                            stateStore.setExpandedActivity(
-                                if (isExpanded) null else (primaryActivity?.id ?: "shortcuts_panel")
-                            )
+                            if (isExpanded) {
+                                onRequestTextInputFocus(false)
+                                stateStore.setExpandedActivity(null)
+                            } else if (primaryActivity != null) {
+                                stateStore.setExpandedActivity(primaryActivity.id)
+                            } else {
+                                idleBounce = true
+                            }
                         }
                     )
                     .testTag("dynamic_island_capsule"),
@@ -198,9 +237,7 @@ fun DynamicIslandCapsuleHost(
             ) {
                 if (isExpanded) {
                     ExpandedActivityCard(
-                        activity = if (expandedActivityId == "shortcuts_panel") null else primaryActivity,
-                        shortcuts = settings.enabledShortcuts,
-                        systemState = systemState,
+                        activity = primaryActivity,
                         stateStore = stateStore,
                         hardwareController = hardwareController,
                         onCollapse = {
@@ -245,12 +282,12 @@ private fun CompactIslandContent(
     primaryActivity: IslandActivity?,
     privacyStatus: PrivacyStatus,
     isNotchMode: Boolean,
-    compactHeight: androidx.compose.ui.unit.Dp
+    compactHeight: Dp
 ) {
     val horizontalPad = if (isNotchMode) 16.dp else 12.dp
 
     if (primaryActivity == null) {
-        // Idle capsule / iPhone 13 Notch with subtle camera lens ring + iOS privacy dots
+        // Idle Dynamic Island / iPhone 13 Notch with camera sensor cutout + iOS privacy dots
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -260,16 +297,15 @@ private fun CompactIslandContent(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             if (isNotchMode) {
-                // Speaker slit + camera lens aesthetic for waterdroplet mask
                 Box(
                     modifier = Modifier
-                        .width(24.dp)
-                        .height(4.dp)
+                        .width(26.dp)
+                        .height(3.5.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0xFF1A1E29))
+                        .background(Color(0xFF151820))
                 )
             } else {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
             }
 
             Row(
@@ -281,9 +317,17 @@ private fun CompactIslandContent(
                     modifier = Modifier
                         .size(11.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF111520))
-                        .border(1.dp, Color(0xFF1F273B), CircleShape)
-                )
+                        .background(Color(0xFF0A0D14))
+                        .border(0.9.dp, Color(0xFF1A202E), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF132238))
+                    )
+                }
             }
         }
         return
@@ -297,13 +341,13 @@ private fun CompactIslandContent(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Left compact icon / album art
+        // Left compact glyph / artwork
         when (primaryActivity) {
             is IslandActivity.MediaActivity -> {
                 if (primaryActivity.artwork != null) {
                     Image(
                         bitmap = primaryActivity.artwork.asImageBitmap(),
-                        contentDescription = "Media art",
+                        contentDescription = "Album art",
                         modifier = Modifier
                             .size(22.dp)
                             .clip(RoundedCornerShape(6.dp)),
@@ -312,7 +356,7 @@ private fun CompactIslandContent(
                 } else {
                     Image(
                         painter = painterResource(id = R.drawable.img_album_cover),
-                        contentDescription = "Media art",
+                        contentDescription = "Album art",
                         modifier = Modifier
                             .size(22.dp)
                             .clip(RoundedCornerShape(6.dp)),
@@ -321,19 +365,27 @@ private fun CompactIslandContent(
                 }
             }
             is IslandActivity.CallActivity -> {
-                Icon(
-                    imageVector = Icons.Filled.Call,
-                    contentDescription = "Call",
-                    tint = primaryActivity.accentColor,
-                    modifier = Modifier.size(16.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Call,
+                        contentDescription = "Call",
+                        tint = IosGreen,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    if (!primaryActivity.isIncoming) {
+                        CompactCallTimerBadge(primaryActivity)
+                    }
+                }
             }
             is IslandActivity.RecordingActivity -> {
                 Box(
                     modifier = Modifier
                         .size(10.dp)
                         .clip(CircleShape)
-                        .background(AuraRed)
+                        .background(IosRed)
                 )
             }
             is IslandActivity.NavigationActivity -> {
@@ -348,7 +400,7 @@ private fun CompactIslandContent(
                     Icon(
                         imageVector = maneuverIcon(primaryActivity.maneuver),
                         contentDescription = primaryActivity.instruction,
-                        tint = AuraEmerald,
+                        tint = Color.White,
                         modifier = Modifier.size(17.dp)
                     )
                 }
@@ -357,7 +409,7 @@ private fun CompactIslandContent(
                 Icon(
                     imageVector = Icons.Filled.HourglassBottom,
                     contentDescription = "Timer",
-                    tint = AuraOrange,
+                    tint = IosOrange,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -365,7 +417,7 @@ private fun CompactIslandContent(
                 Icon(
                     imageVector = Icons.Filled.Timer,
                     contentDescription = "Stopwatch",
-                    tint = primaryActivity.accentColor,
+                    tint = IosOrange,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -381,15 +433,15 @@ private fun CompactIslandContent(
                 Icon(
                     imageVector = Icons.Filled.Alarm,
                     contentDescription = "Alarm",
-                    tint = AuraOrange,
+                    tint = IosOrange,
                     modifier = Modifier.size(16.dp)
                 )
             }
             is IslandActivity.BluetoothDeviceActivity -> {
                 Icon(
                     imageVector = Icons.Filled.Headphones,
-                    contentDescription = "Bluetooth",
-                    tint = primaryActivity.accentColor,
+                    contentDescription = "Bluetooth Device",
+                    tint = Color.White,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -397,7 +449,7 @@ private fun CompactIslandContent(
                 Icon(
                     imageVector = if (primaryActivity.isVideo) Icons.Filled.Videocam else Icons.Filled.PhotoLibrary,
                     contentDescription = "Capture",
-                    tint = AuraViolet,
+                    tint = IosGreen,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -405,7 +457,7 @@ private fun CompactIslandContent(
                 Icon(
                     imageVector = Icons.Filled.Notifications,
                     contentDescription = "Notification",
-                    tint = primaryActivity.accentColor,
+                    tint = IosBlue,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -419,11 +471,16 @@ private fun CompactIslandContent(
             }
         }
 
-        // Center concise title
+        // Center concise iOS text
         Text(
-            text = primaryActivity.badgeTitle,
-            color = TextPrimary,
+            text = when (primaryActivity) {
+                is IslandActivity.CallActivity -> if (primaryActivity.isIncoming) primaryActivity.callerName else ""
+                is IslandActivity.TimerActivity -> "Timer"
+                else -> primaryActivity.badgeTitle
+            },
+            color = if (primaryActivity is IslandActivity.TimerActivity) IosOrange else TextPrimary,
             fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
@@ -441,22 +498,36 @@ private fun CompactIslandContent(
                 is IslandActivity.MediaActivity -> {
                     AnimatedAudioVisualizer(
                         isPlaying = primaryActivity.isPlaying,
-                        barColor = primaryActivity.accentColor,
+                        barColor = IosPink,
+                        barCount = 5,
                         maxHeight = 14.dp
                     )
                 }
                 is IslandActivity.CallActivity -> {
-                    AnimatedAudioVisualizer(
-                        isPlaying = true,
-                        barColor = AuraEmerald,
-                        maxHeight = 14.dp
-                    )
+                    if (primaryActivity.isIncoming) {
+                        Text(
+                            text = "Incoming",
+                            color = IosGreen,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    } else {
+                        AnimatedAudioVisualizer(
+                            isPlaying = true,
+                            barColor = IosGreen,
+                            barCount = 5,
+                            maxHeight = 14.dp
+                        )
+                    }
                 }
                 is IslandActivity.NavigationActivity -> {
                     Text(
                         text = primaryActivity.distanceText,
-                        color = AuraEmerald,
-                        style = MaterialTheme.typography.labelSmall
+                        color = IosGreen,
+                        style = TextStyle(
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum"
+                        )
                     )
                 }
                 is IslandActivity.TimerActivity -> {
@@ -468,33 +539,105 @@ private fun CompactIslandContent(
                 is IslandActivity.LiveTaskActivity -> {
                     CircularProgressIndicator(
                         progress = { primaryActivity.progress.coerceIn(0f, 1f) },
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(17.dp),
                         color = primaryActivity.accentColor,
-                        trackColor = Color(0xFF283044),
-                        strokeWidth = 2.2.dp
+                        trackColor = IosPillSurface,
+                        strokeWidth = 2.4.dp,
+                        strokeCap = StrokeCap.Round
                     )
                 }
                 is IslandActivity.BluetoothDeviceActivity -> {
-                    primaryActivity.batteryPercent?.let {
-                        Text("$it%", color = AuraEmerald, style = MaterialTheme.typography.labelSmall)
+                    primaryActivity.batteryPercent?.let { pct ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                progress = { (pct / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.size(14.dp),
+                                color = if (pct <= 20) IosRed else IosGreen,
+                                trackColor = IosPillSurface,
+                                strokeWidth = 2.2.dp,
+                                strokeCap = StrokeCap.Round
+                            )
+                            Text(
+                                text = "$pct%",
+                                color = IosGreen,
+                                style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+                            )
+                        }
                     }
                 }
                 is IslandActivity.SystemPopupActivity -> {
-                    primaryActivity.batteryPercent?.let {
-                        Text("$it%", color = primaryActivity.accentColor, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                is IslandActivity.RecordingActivity -> {
+                    val rightText = primaryActivity.batteryPercent?.let { "$it%" } ?: primaryActivity.subtitle
                     Text(
-                        text = if (primaryActivity.isPaused) "PAUSED" else "REC",
-                        color = AuraRed,
+                        text = rightText,
+                        color = if (primaryActivity.isPositive) primaryActivity.accentColor else IosGray,
+                        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                is IslandActivity.AlarmCountdownActivity -> {
+                    Text(
+                        text = "in ${primaryActivity.minutesRemaining}m",
+                        color = IosOrange,
+                        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+                    )
+                }
+                is IslandActivity.CaptureCompleteActivity -> {
+                    Text(
+                        text = "Saved",
+                        color = IosGreen,
                         style = MaterialTheme.typography.labelSmall
                     )
+                }
+                is IslandActivity.RecordingActivity -> {
+                    CompactRecordingBadge(primaryActivity)
                 }
                 else -> {}
             }
         }
     }
+}
+
+@Composable
+private fun CompactCallTimerBadge(call: IslandActivity.CallActivity) {
+    var elapsedSec by remember(call.startedAtMs) {
+        mutableLongStateOf(((System.currentTimeMillis() - call.startedAtMs) / 1000L).coerceAtLeast(0L))
+    }
+    LaunchedEffect(call.startedAtMs) {
+        while (true) {
+            elapsedSec = ((System.currentTimeMillis() - call.startedAtMs) / 1000L).coerceAtLeast(0L)
+            delay(1000L)
+        }
+    }
+    Text(
+        text = "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60),
+        color = IosGreen,
+        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
+    )
+}
+
+@Composable
+private fun CompactRecordingBadge(rec: IslandActivity.RecordingActivity) {
+    var elapsedSec by remember(rec.startedAtMs, rec.isPaused, rec.accumulatedMs) {
+        mutableLongStateOf(rec.accumulatedMs / 1000L)
+    }
+    LaunchedEffect(rec.startedAtMs, rec.isPaused) {
+        if (!rec.isPaused) {
+            while (true) {
+                val ms = rec.accumulatedMs + (System.currentTimeMillis() - rec.startedAtMs).coerceAtLeast(0L)
+                elapsedSec = ms / 1000L
+                delay(500L)
+            }
+        }
+    }
+    Text(
+        text = "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60),
+        color = IosRed,
+        style = TextStyle(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum")
+    )
 }
 
 @Composable
@@ -514,8 +657,8 @@ private fun CompactTimerBadge(timer: IslandActivity.TimerActivity) {
     }
     Text(
         text = "%02d:%02d".format(remSec / 60, remSec % 60),
-        color = AuraOrange,
-        style = MaterialTheme.typography.labelSmall
+        color = IosOrange,
+        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
     )
 }
 
@@ -536,24 +679,24 @@ private fun CompactStopwatchBadge(sw: IslandActivity.StopwatchActivity) {
     }
     Text(
         text = "%02d:%02d".format(elapsedSec / 60, elapsedSec % 60),
-        color = sw.accentColor,
-        style = MaterialTheme.typography.labelSmall
+        color = IosOrange,
+        style = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
     )
 }
 
 @Composable
 private fun SatelliteActivityBubble(
     activity: IslandActivity,
-    heightDp: androidx.compose.ui.unit.Dp,
+    heightDp: Dp,
     onClick: () -> Unit
 ) {
     Box(
         modifier = Modifier
             .size(heightDp)
-            .shadow(8.dp, CircleShape)
+            .shadow(10.dp, CircleShape)
             .clip(CircleShape)
             .background(IslandPitchBlack)
-            .border(0.8.dp, IslandRimGlow, CircleShape)
+            .border(0.6.dp, IslandRimGlow, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
@@ -561,8 +704,8 @@ private fun SatelliteActivityBubble(
             is IslandActivity.MediaActivity -> {
                 AnimatedAudioVisualizer(
                     isPlaying = activity.isPlaying,
-                    barColor = activity.accentColor,
-                    barCount = 3,
+                    barColor = IosPink,
+                    barCount = 4,
                     maxHeight = 14.dp
                 )
             }
@@ -572,8 +715,9 @@ private fun SatelliteActivityBubble(
                         progress = { activity.progress.coerceIn(0f, 1f) },
                         modifier = Modifier.size(22.dp),
                         color = activity.accentColor,
-                        trackColor = Color(0xFF242B3A),
-                        strokeWidth = 2.2.dp
+                        trackColor = IosPillSurface,
+                        strokeWidth = 2.2.dp,
+                        strokeCap = StrokeCap.Round
                     )
                     Icon(
                         imageVector = liveCategoryIcon(activity.category),
@@ -584,13 +728,13 @@ private fun SatelliteActivityBubble(
                 }
             }
             is IslandActivity.CallActivity -> {
-                Icon(Icons.Filled.Call, contentDescription = "Call", tint = AuraEmerald, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Call, contentDescription = "Call", tint = IosGreen, modifier = Modifier.size(16.dp))
             }
             is IslandActivity.RecordingActivity -> {
                 Icon(
                     imageVector = if (activity.mode == RecordingMode.SCREEN) Icons.Filled.Videocam else Icons.Filled.Mic,
                     contentDescription = "Recording",
-                    tint = AuraRed,
+                    tint = IosRed,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -598,7 +742,7 @@ private fun SatelliteActivityBubble(
                 Icon(
                     imageVector = maneuverIcon(activity.maneuver),
                     contentDescription = activity.instruction,
-                    tint = AuraEmerald,
+                    tint = IosGreen,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -606,7 +750,7 @@ private fun SatelliteActivityBubble(
                 Icon(
                     imageVector = Icons.Filled.HourglassBottom,
                     contentDescription = "Timer",
-                    tint = AuraOrange,
+                    tint = IosOrange,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -614,21 +758,21 @@ private fun SatelliteActivityBubble(
                 Icon(
                     imageVector = Icons.Filled.Timer,
                     contentDescription = "Stopwatch",
-                    tint = activity.accentColor,
+                    tint = IosOrange,
                     modifier = Modifier.size(16.dp)
                 )
             }
             is IslandActivity.AlarmCountdownActivity -> {
-                Icon(Icons.Filled.Alarm, contentDescription = "Alarm", tint = AuraOrange, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Alarm, contentDescription = "Alarm", tint = IosOrange, modifier = Modifier.size(16.dp))
             }
             is IslandActivity.BluetoothDeviceActivity -> {
-                Icon(Icons.Filled.Headphones, contentDescription = "Bluetooth", tint = activity.accentColor, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Headphones, contentDescription = "Bluetooth", tint = Color.White, modifier = Modifier.size(16.dp))
             }
             is IslandActivity.NotificationBannerActivity -> {
-                Icon(Icons.Filled.Notifications, contentDescription = "Alert", tint = activity.accentColor, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.Notifications, contentDescription = "Notification", tint = IosBlue, modifier = Modifier.size(16.dp))
             }
             is IslandActivity.CaptureCompleteActivity -> {
-                Icon(Icons.Filled.PhotoLibrary, contentDescription = "Capture", tint = AuraViolet, modifier = Modifier.size(16.dp))
+                Icon(Icons.Filled.PhotoLibrary, contentDescription = "Capture", tint = IosGreen, modifier = Modifier.size(16.dp))
             }
             is IslandActivity.SystemPopupActivity -> {
                 Icon(
